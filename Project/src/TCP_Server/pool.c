@@ -58,7 +58,7 @@ static int n_workers;
 static pthread_t writer;
 static int efd = -1;
 static int log_fd = -1;
-static char db_path[256];
+
 static atomic_int readonly_flag;
 static atomic_int running_flag;
 
@@ -103,14 +103,14 @@ static void sleep_ms(long ms)
 
 /* ---------------------------- thread pool ---------------------------- */
 
-static void do_verify(sqlite3 *db, Job *j)
+static void do_verify(Job *j)
 {
     uint8_t salt[SALT_LEN] = {0}, stored[HASH_LEN] = {0}, calc[HASH_LEN];
     int iters = j->iterations;
     int found = 0;
 
     if (j->user_id > 0) {
-        int st = storage_user_get_credentials(db, j->user_id, salt, stored, &iters);
+        int st = storage_user_get_credentials(j->user_id, salt, stored, &iters);
         if (st == STORAGE_ERROR) {
             j->status = JOB_STATUS_ERROR;
             return;
@@ -137,9 +137,6 @@ static void do_hash_new(Job *j, const char *pw)
 static void *worker_main(void *arg)
 {
     (void)arg;
-    sqlite3 *db = NULL;
-    if (storage_open(db_path, &db) != 0)
-        db = NULL;
 
     for (;;) {
         pthread_mutex_lock(&read_mu);
@@ -152,29 +149,24 @@ static void *worker_main(void *arg)
         Job *j = q_pop(&read_q);
         pthread_mutex_unlock(&read_mu);
 
-        if (db == NULL) {
+        switch (j->type) {
+        case JOB_VERIFY_LOGIN:
+            do_verify(j);
+            break;
+        case JOB_HASH_NEW:
+            do_hash_new(j, j->pw);
+            break;
+        case JOB_CHANGE_PW:
+            do_verify(j);
+            if (j->status == JOB_STATUS_OK && j->ok)
+                do_hash_new(j, j->pw2);
+            break;
+        default:
             j->status = JOB_STATUS_ERROR;
-        } else {
-            switch (j->type) {
-            case JOB_VERIFY_LOGIN:
-                do_verify(db, j);
-                break;
-            case JOB_HASH_NEW:
-                do_hash_new(j, j->pw);
-                break;
-            case JOB_CHANGE_PW:
-                do_verify(db, j);
-                if (j->status == JOB_STATUS_OK && j->ok)
-                    do_hash_new(j, j->pw2);
-                break;
-            default:
-                j->status = JOB_STATUS_ERROR;
-                break;
-            }
+            break;
         }
         push_result(j);
     }
-    storage_close(db);
     return NULL;
 }
 
@@ -196,16 +188,14 @@ static void write_log_text(const char *text)
     }
 }
 
-static int run_write(sqlite3 *db, Job *j)
+static int run_write(Job *j)
 {
     switch (j->type) {
     case JOB_W_INSERT_USER:
-        return storage_user_create(db, j->username, j->hash, j->salt, j->iterations, j->role,
+        return storage_user_create(j->username, j->hash, j->salt, j->iterations, j->role,
                                    &j->out_id);
     case JOB_W_SET_PASSWORD:
-        return storage_user_set_password(db, j->user_id, j->hash, j->salt, j->iterations);
-    case JOB_W_TOUCH_LOGIN:
-        return storage_user_touch_login(db, j->user_id, j->when);
+        return storage_user_set_password(j->user_id, j->hash, j->salt, j->iterations);
     default:
         return STORAGE_ERROR;
     }
@@ -228,12 +218,6 @@ static void enter_readonly(void)
 static void *writer_main(void *arg)
 {
     (void)arg;
-    sqlite3 *db = NULL;
-    if (storage_open(db_path, &db) != 0) {
-        db = NULL;
-        enter_readonly();
-    }
-
     for (;;) {
         pthread_mutex_lock(&write_mu);
         while (!write_q.head && !write_stopping)
@@ -250,9 +234,9 @@ static void *writer_main(void *arg)
         }
 
         int res = STORAGE_ERROR;
-        if (db != NULL && !atomic_load(&readonly_flag)) {
+        if (!atomic_load(&readonly_flag)) {
             for (int attempt = 0; attempt < 3; attempt++) {
-                res = run_write(db, j);
+                res = run_write(j);
                 if (res != STORAGE_ERROR)
                     break;
                 sleep_ms(100);
@@ -264,12 +248,8 @@ static void *writer_main(void *arg)
                   : res == STORAGE_CONSTRAINT ? JOB_STATUS_CONSTRAINT
                   : JOB_STATUS_ERROR;
 
-        if (j->type == JOB_W_TOUCH_LOGIN)
-            job_free(j);
-        else
-            push_result(j);
+        push_result(j);
     }
-    storage_close(db);
     return NULL;
 }
 
@@ -277,7 +257,6 @@ static void *writer_main(void *arg)
 
 int pool_start(const Config *cfg, int *event_fd)
 {
-    snprintf(db_path, sizeof db_path, "%s", cfg->db_path);
     read_q_max = cfg->job_queue_max;
     read_stopping = write_stopping = 0;
 

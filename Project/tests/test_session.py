@@ -5,6 +5,7 @@ Chạy:  python3 -I tests/test_session.py ./server
 Server được chạy trong thư mục tạm với cấu hình riêng (port ngẫu nhiên,
 PBKDF2 ít vòng để test nhanh), nên không đụng tới data/ và logs/ thật.
 """
+import hashlib
 import json
 import os
 import re
@@ -21,13 +22,14 @@ TMP = tempfile.mkdtemp(prefix="phidoi-test-")
 CONF = os.path.join(TMP, "test.conf")
 PORT_FILE = os.path.join(TMP, "port")
 DB = os.path.join(TMP, "game.db")
+ACCOUNTS = os.path.join(TMP, "accounts.txt")
 LOG = os.path.join(TMP, "server.log")
 
 with open(CONF, "w") as f:
     f.write("bind_address = 127.0.0.1\n"
-            "db_path = %s\nlog_path = %s\n"
+            "db_path = %s\naccounts_path = %s\nlog_path = %s\n"
             "pbkdf2_iterations = 1000\n"
-            "send_buffer_max = 65536\n" % (DB, LOG))
+            "send_buffer_max = 65536\n" % (DB, ACCOUNTS, LOG))
 
 passed = 0
 failed = 0
@@ -113,6 +115,14 @@ def code(res):
 
 def main():
     # ---------- tạo admin bằng dòng lệnh ----------
+    salt = os.urandom(16)
+    old_hash = hashlib.pbkdf2_hmac("sha256", b"Secret123", salt, 2000)
+    with sqlite3.connect(DB) as db:
+        db.execute("CREATE TABLE users(id, username, pass_hash, salt, iterations, role, locked)")
+        db.executemany("INSERT INTO users VALUES(?,?,?,?,?,?,?)", [
+            (41, "legacy", old_hash, salt, 2000, "ADMIN", 0),
+            (42, "blocked", hashlib.pbkdf2_hmac("sha256", b"Blocked1", bytes(16), 3000),
+             bytes(16), 3000, "PLAYER", 1)])
     print("create-admin")
     r = subprocess.run([SERVER, "-c", CONF, "--create-admin", "boss"],
                        input=b"Admin123\nAdmin123\n", capture_output=True)
@@ -120,6 +130,15 @@ def main():
 
     proc, port = start_server()
 
+    migrated = Client(port)
+    reply = migrated.req({"cmd": "LOGIN", "username": "legacy", "password": "Secret123"})
+    check("legacy id, password and role survive migration", code(reply) == 1000
+          and reply["data"]["user_id"] == 41 and reply["data"]["role"] == "ADMIN", reply)
+    migrated.close()
+    with open(ACCOUNTS) as f:
+        check("four-column account snapshot", all(re.fullmatch(
+              r"[1-9][0-9]*\|[A-Za-z0-9_]+\|[a-f0-9]{64}\|[a-f0-9]{32}\n", row) for row in f))
+    os.rename(DB, DB + ".backup")
     # ---------- truyền dòng ----------
     print("framing")
     c = Client(port)
@@ -154,25 +173,29 @@ def main():
 
     # ---------- đăng ký ----------
     print("register")
-    check("REGISTER ok", code(c.req({"cmd": "REGISTER", "username": "son", "password": "Abc123"})) == 1000)
-    check("REGISTER same name, other case -> 3005",
-          code(c.req({"cmd": "REGISTER", "username": "SON", "password": "Abc123"})) == 3005)
-    check("REGISTER bad username -> 3006",
-          code(c.req({"cmd": "REGISTER", "username": "ab", "password": "Abc123"})) == 3006)
-    check("REGISTER bad username chars -> 3006",
-          code(c.req({"cmd": "REGISTER", "username": "son tung", "password": "Abc123"})) == 3006)
-    check("REGISTER short password -> 3007",
-          code(c.req({"cmd": "REGISTER", "username": "huy", "password": "123"})) == 3007)
-    check("REGISTER missing password -> 2003",
-          code(c.req({"cmd": "REGISTER", "username": "huy"})) == 2003)
-    check("REGISTER password not a string -> 2003",
-          code(c.req({"cmd": "REGISTER", "username": "huy", "password": 123456})) == 2003)
+    registered = c.req({"cmd": "REGISTER", "username": "son", "password": "Abc123"})
+    check("REGISTER returns account", code(registered) == 1000
+          and registered["data"]["username"] == "son" and registered["data"]["user_id"] > 0
+          and registered["data"]["team_id"] is None)
+    check("REGISTER leaves session signed out", code(c.req({"cmd": "WHOAMI"})) == 3001)
+    check("REGISTER same name, other case -> 3003",
+          code(c.req({"cmd": "REGISTER", "username": "SON", "password": "Abc123"})) == 3003)
+    check("REGISTER bad username -> 3003",
+          code(c.req({"cmd": "REGISTER", "username": "ab", "password": "Abc123"})) == 3003)
+    check("REGISTER bad username chars -> 3003",
+          code(c.req({"cmd": "REGISTER", "username": "son tung", "password": "Abc123"})) == 3003)
+    check("REGISTER short password -> 3003",
+          code(c.req({"cmd": "REGISTER", "username": "huy", "password": "123"})) == 3003)
+    check("REGISTER missing password -> 2000",
+          code(c.req({"cmd": "REGISTER", "username": "huy"})) == 2000)
+    check("REGISTER password not a string -> 2000",
+          code(c.req({"cmd": "REGISTER", "username": "huy", "password": 123456})) == 2000)
 
     a, b = Client(port), Client(port)
     a.send({"cmd": "REGISTER", "username": "race", "password": "Abc123"})
     b.send({"cmd": "REGISTER", "username": "race", "password": "Abc123"})
     codes = sorted([code(a.recv()), code(b.recv())])
-    check("2 clients register same name at once -> one 1000, one 3005", codes == [1000, 3005], codes)
+    check("2 clients register same name at once -> one 1000, one 3003", codes == [1000, 3003], codes)
     a.close()
     b.close()
 
@@ -184,7 +207,7 @@ def main():
           code(c.req({"cmd": "LOGIN", "username": "nobody", "password": "Abc123"})) == 3003)
     check("LOGIN invalid username format -> 3003",
           code(c.req({"cmd": "LOGIN", "username": "a b", "password": "Abc123"})) == 3003)
-    check("LOGIN missing params -> 2003", code(c.req({"cmd": "LOGIN"})) == 2003)
+    check("LOGIN missing params -> 2000", code(c.req({"cmd": "LOGIN"})) == 2000)
     res = c.req({"cmd": "LOGIN", "username": "SON", "password": "Abc123"})
     check("LOGIN ok (case-insensitive name)", code(res) == 1000
           and isinstance(res["data"].get("user_id"), int) and res["data"]["user_id"] > 0
@@ -259,19 +282,28 @@ def main():
 
     # ---------- tài khoản bị khóa ----------
     print("locked account")
-    db = sqlite3.connect(DB)
-    db.execute("UPDATE users SET locked = 1 WHERE username = 'race'")
-    db.commit()
-    db.close()
     proc, port = start_server()
     e = Client(port)
     check("users persisted across restart",
           code(e.req({"cmd": "LOGIN", "username": "son", "password": "Xyz789"})) == 1000)
     f2 = Client(port)
     check("locked account, wrong password -> 3003",
-          code(f2.req({"cmd": "LOGIN", "username": "race", "password": "wrong1"})) == 3003)
+          code(f2.req({"cmd": "LOGIN", "username": "blocked", "password": "wrong1"})) == 3003)
     check("locked account, right password -> 3004",
-          code(f2.req({"cmd": "LOGIN", "username": "race", "password": "Abc123"})) == 3004)
+          code(f2.req({"cmd": "LOGIN", "username": "blocked", "password": "Blocked1"})) == 3004)
+    # Force rename() to fail inside the isolated test directory.
+    backup = ACCOUNTS + ".saved"
+    os.rename(ACCOUNTS, backup)
+    os.mkdir(ACCOUNTS)
+    try:
+        failed_user = {"username": "nosave", "password": "Abc123"}
+        check("failed snapshot rejects registration",
+              code(f2.req(dict(cmd="REGISTER", **failed_user))) == 9001)
+        check("failed registration cannot sign in",
+              code(f2.req(dict(cmd="LOGIN", **failed_user))) == 3003)
+    finally:
+        os.rmdir(ACCOUNTS)
+        os.rename(backup, ACCOUNTS)
     stop_server(proc)
 
     # ---------- log ----------

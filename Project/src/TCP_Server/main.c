@@ -68,18 +68,15 @@ static int create_admin(const Config *cfg, const char *name)
         fprintf(stderr, "Invalid username (3-20 characters: a-z A-Z 0-9 _)\n");
         return 1;
     }
-    sqlite3 *db;
-    if (storage_open(cfg->db_path, &db) != 0)
-        return 1;
 
     int rc = 1;
     int64_t id;
-    int st = storage_user_find(db, name, &id);
+    int st = storage_user_find(name, &id);
     if (st == STORAGE_OK) {
         char ans[16] = "";
         fprintf(stderr, "Account '%s' already exists. Promote it to ADMIN? [y/N] ", name);
         if (fgets(ans, sizeof ans, stdin) && (ans[0] == 'y' || ans[0] == 'Y')) {
-            if (storage_user_set_role(db, id, "ADMIN") == STORAGE_OK) {
+            if (storage_user_set_role(id, "ADMIN") == STORAGE_OK) {
                 printf("Account '%s' is now ADMIN.\n", name);
                 rc = 0;
             } else {
@@ -101,7 +98,7 @@ static int create_admin(const Config *cfg, const char *name)
             fprintf(stderr, "Password must be %d-%d characters.\n", PASSWORD_MIN, PASSWORD_MAX);
         } else if (auth_new_salt(salt) != 0 ||
                    auth_hash(pw, salt, cfg->pbkdf2_iterations, hash) != 0 ||
-                   storage_user_create(db, name, hash, salt, cfg->pbkdf2_iterations, "ADMIN", &id) != STORAGE_OK) {
+                   storage_user_create(name, hash, salt, cfg->pbkdf2_iterations, "ADMIN", &id) != STORAGE_OK) {
             fprintf(stderr, "Cannot create account.\n");
         } else {
             printf("Admin account '%s' created.\n", name);
@@ -112,7 +109,6 @@ static int create_admin(const Config *cfg, const char *name)
     } else {
         fprintf(stderr, "Database error.\n");
     }
-    storage_close(db);
     return rc;
 }
 
@@ -156,14 +152,20 @@ int main(int argc, char **argv)
         cfg.port = port_override;
 
     log_set_timezone();
-    if (ensure_parent_dir(cfg.db_path) != 0 || ensure_parent_dir(cfg.log_path) != 0)
+    if (ensure_parent_dir(cfg.accounts_path) != 0 || ensure_parent_dir(cfg.log_path) != 0)
         return 1;
+
+    if (storage_init(cfg.accounts_path, cfg.db_path) != 0) {
+        fprintf(stderr, "Cannot load accounts from %s\n", cfg.accounts_path);
+        return 1;
+    }
+    atexit(storage_close);
 
     if (admin_name)
         return create_admin(&cfg, admin_name);
 
     cache_init();
-    if (session_load_users(cfg.db_path) != 0)
+    if (session_load_users(cfg.accounts_path) != 0)
         return 1;
 
     /* Chặn SIGINT/SIGTERM ở mọi luồng; luồng chính nhận qua signalfd. */

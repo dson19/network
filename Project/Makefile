@@ -51,3 +51,8 @@ clean:
 	rm -rf $(BUILD) server
 
 -include $(SERVER_OBJ:.o=.d) $(COMMON_OBJ:.o=.d)
+
+.PHONY: client
+client:
+	@mkdir -p $(BUILD)/client
+	cd $(BUILD)/client && qmake ../../src/TCP_Client/client.pro && $(MAKE)

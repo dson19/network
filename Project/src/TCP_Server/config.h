@@ -9,6 +9,7 @@ typedef struct {
     size_t send_buffer_max;     /* byte chờ gửi tối đa của 1 kết nối */
     int    read_workers;        /* số luồng thread pool */
     int    job_queue_max;       /* hàng đợi pool đầy thì trả 9002 */
+    char   accounts_path[256];
     char   db_path[256];
     char   log_path[256];
     int    pbkdf2_iterations;
