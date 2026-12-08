@@ -113,6 +113,7 @@ def code(res):
     return res.get("code")
 
 
+
 def main():
     # ---------- tạo admin bằng dòng lệnh ----------
     salt = os.urandom(16)
@@ -133,7 +134,9 @@ def main():
     migrated = Client(port)
     reply = migrated.req({"cmd": "LOGIN", "username": "legacy", "password": "Secret123"})
     check("legacy id, password and role survive migration", code(reply) == 1000
-          and reply["data"]["user_id"] == 41 and reply["data"]["role"] == "ADMIN", reply)
+          and reply["data"]["user_id"] == 41
+          and any(row.startswith("41|") and row.rstrip().endswith("|1|0")
+                  for row in open(ACCOUNTS + ".meta")), reply)
     migrated.close()
     with open(ACCOUNTS) as f:
         check("four-column account snapshot", all(re.fullmatch(
@@ -142,42 +145,40 @@ def main():
     # ---------- truyền dòng ----------
     print("framing")
     c = Client(port)
-    res = c.req({"cmd": "PING"})
-    check("PING -> 1000 + time", code(res) == 1000 and isinstance(res["data"]["time"], int), res)
-
-    c.send_raw(b'{"cmd":"PI')
+    c.send_raw(b'{"cmd":"LOG')
     time.sleep(0.1)
-    c.send_raw(b'NG"}\r\n')
-    check("message split across 2 sends", code(c.recv()) == 1000)
+    c.send_raw(b'OUT"}\r\n')
+    check("message split across 2 sends", code(c.recv()) == 3001)
 
-    c.send_raw(b'{"cmd":"PING"}\r\n{"cmd":"PING"}\n\r\n')
-    check("2 messages in 1 send, \\n alone accepted, blank line ignored",
-          code(c.recv()) == 1000 and code(c.recv()) == 1000)
+    c.send_raw(b'{"cmd":"LOGOUT"}\r\n{"cmd":"LOGOUT"}\r\n\r\n')
+    check("2 requests and an empty line in 1 send",
+          [code(c.recv()) for _ in range(3)] == [3001, 3001, 2000])
 
-    c.send_raw(b'{"cmd":"PING"\r\n')
-    check("bad JSON -> 2001", code(c.recv()) == 2001)
-    check("connection kept after 2001", code(c.req({"cmd": "PING"})) == 1000)
+    c.send_raw(b'{"cmd":"LOGOUT"\r\n')
+    check("bad JSON -> 2000", code(c.recv()) == 2000)
+    c.send_raw(b'{"cmd":"LOGOUT"}\n')
+    check("a bare LF -> 2000", code(c.recv()) == 2000)
+    check("connection kept after syntax error", code(c.req({"cmd": "LOGOUT"})) == 3001)
     c.send_raw(b'[1,2]\r\n')
-    check("JSON not an object -> 2001", code(c.recv()) == 2001)
-    check("unknown cmd -> 2002", code(c.req({"cmd": "FLY"})) == 2002)
-    check("missing cmd -> 2002", code(c.req({"x": 1})) == 2002)
-    check("WHOAMI before login -> 3001", code(c.req({"cmd": "WHOAMI"})) == 3001)
-    check("CHANGE_PASSWORD before login (no params) -> 3001",
-          code(c.req({"cmd": "CHANGE_PASSWORD"})) == 3001)
+    check("JSON not an object -> 2000", code(c.recv()) == 2000)
+    c.send_raw(b'{"cmd":"LOGOUT"}{}\r\n')
+    check("trailing JSON -> 2000", code(c.recv()) == 2000)
+    check("unknown cmd -> 2000", code(c.req({"cmd": "FLY"})) == 2000)
+    check("missing cmd -> 2000", code(c.req({"x": 1})) == 2000)
+    check("LOGOUT before login -> 3001", code(c.req({"cmd": "LOGOUT"})) == 3001)
 
     big = Client(port)
     big.send_raw(b"a" * 9000)
     res = big.recv()
-    check("message > 8192 bytes -> 2004", code(res) == 2004, res)
-    check("connection closed after 2004", big.is_closed())
+    check("message > 8192 bytes -> 2000", code(res) == 2000, res)
+    check("connection closed after 2000", big.is_closed())
 
     # ---------- đăng ký ----------
     print("register")
     registered = c.req({"cmd": "REGISTER", "username": "son", "password": "Abc123"})
     check("REGISTER returns account", code(registered) == 1000
-          and registered["data"]["username"] == "son" and registered["data"]["user_id"] > 0
-          and registered["data"]["team_id"] is None)
-    check("REGISTER leaves session signed out", code(c.req({"cmd": "WHOAMI"})) == 3001)
+          and registered["data"]["username"] == "son" and registered["data"]["user_id"] > 0)
+    check("REGISTER leaves session signed out", code(c.req({"cmd": "LOGOUT"})) == 3001)
     check("REGISTER same name, other case -> 3003",
           code(c.req({"cmd": "REGISTER", "username": "SON", "password": "Abc123"})) == 3003)
     check("REGISTER bad username -> 3003",
@@ -212,63 +213,51 @@ def main():
     check("LOGIN ok (case-insensitive name)", code(res) == 1000
           and isinstance(res["data"].get("user_id"), int) and res["data"]["user_id"] > 0
           and {k: v for k, v in res["data"].items() if k != "user_id"} ==
-          {"username": "son", "role": "PLAYER", "team_id": None}, res)
-    son_id = res["data"].get("user_id")
+          {"username": "son"}, res)
     check("LOGIN again on same connection -> 3002",
           code(c.req({"cmd": "LOGIN", "username": "son", "password": "Abc123"})) == 3002)
     check("REGISTER while logged in -> 3002",
           code(c.req({"cmd": "REGISTER", "username": "other", "password": "Abc123"})) == 3002)
-    res = c.req({"cmd": "WHOAMI"})
-    check("WHOAMI", code(res) == 1000 and res["data"]["username"] == "son"
-          and res["data"]["user_id"] == son_id and res["data"]["state"] == "IDLE", res)
-
-    # LOGIN và WHOAMI gửi dính liền: response phải đúng thứ tự dù LOGIN chạy trên pool
+    # LOGIN và LOGOUT gửi dính liền: response phải đúng thứ tự dù LOGIN chạy trên pool
     d = Client(port)
-    d.send_raw(b'{"cmd":"LOGIN","username":"race","password":"Abc123"}\r\n{"cmd":"WHOAMI"}\r\n')
+    d.send_raw(b'{"cmd":"LOGIN","username":"race","password":"Abc123"}\r\n{"cmd":"LOGOUT"}\r\n')
     r1, r2 = d.recv(), d.recv()
-    check("pipelined LOGIN then WHOAMI answered in order",
-          code(r1) == 1000 and code(r2) == 1000 and r2["data"]["username"] == "race", (r1, r2))
+    check("pipelined LOGIN then LOGOUT answered in order",
+          code(r1) == 1000 and r1["data"]["username"] == "race" and code(r2) == 1000, (r1, r2))
     d.close()
 
-    # ---------- đổi mật khẩu ----------
-    print("change password")
-    check("CHANGE_PASSWORD wrong old -> 3003",
-          code(c.req({"cmd": "CHANGE_PASSWORD", "old_password": "nope00", "new_password": "Xyz789"})) == 3003)
-    check("CHANGE_PASSWORD short new -> 3007",
-          code(c.req({"cmd": "CHANGE_PASSWORD", "old_password": "Abc123", "new_password": "1"})) == 3007)
-    check("CHANGE_PASSWORD ok",
-          code(c.req({"cmd": "CHANGE_PASSWORD", "old_password": "Abc123", "new_password": "Xyz789"})) == 1000)
+    print("logout")
     check("LOGOUT -> 1000", code(c.req({"cmd": "LOGOUT"})) == 1000)
     check("LOGOUT again -> 3001", code(c.req({"cmd": "LOGOUT"})) == 3001)
-    check("LOGIN with old password -> 3003",
-          code(c.req({"cmd": "LOGIN", "username": "son", "password": "Abc123"})) == 3003)
-    check("LOGIN with new password -> 1000",
-          code(c.req({"cmd": "LOGIN", "username": "son", "password": "Xyz789"})) == 1000)
+    check("LOGIN on the same connection after logout -> 1000",
+          code(c.req({"cmd": "LOGIN", "username": "son", "password": "Abc123"})) == 1000)
 
     # ---------- thay thế phiên ----------
     print("session replace")
     c2 = Client(port)
-    res = c2.req({"cmd": "LOGIN", "username": "son", "password": "Xyz789"})
+    res = c2.req({"cmd": "LOGIN", "username": "son", "password": "Abc123"})
     check("LOGIN same account elsewhere -> 1000", code(res) == 1000)
     evt = c.recv()
     check("old connection gets FORCE_LOGOUT REPLACED",
           evt.get("type") == "evt" and evt.get("evt") == "FORCE_LOGOUT"
           and evt["data"]["reason"] == "REPLACED", evt)
     check("old connection is closed", c.is_closed())
-    check("new connection still works", code(c2.req({"cmd": "WHOAMI"})) == 1000)
+    check("new connection still owns the session",
+          code(c2.req({"cmd": "LOGIN", "username": "son", "password": "Abc123"})) == 3002)
 
     # ---------- admin tạo từ dòng lệnh ----------
     adm = Client(port)
     res = adm.req({"cmd": "LOGIN", "username": "boss", "password": "Admin123"})
     check("admin created by --create-admin can log in", code(res) == 1000
-          and res["data"]["role"] == "ADMIN", res)
+          and any(row.startswith(f'{res["data"]["user_id"]}|') and row.rstrip().endswith("|1|0")
+                  for row in open(ACCOUNTS + ".meta")), res)
 
     # ---------- nhiều kết nối cùng lúc ----------
     print("many connections")
     clients = [Client(port) for _ in range(50)]
     for cl in clients:
-        cl.send({"cmd": "PING"})
-    check("50 connections PING at once", all(code(cl.recv()) == 1000 for cl in clients))
+        cl.send({"cmd": "LOGOUT"})
+    check("50 connections at once", all(code(cl.recv()) == 3001 for cl in clients))
     for cl in clients:
         cl.close()
 
@@ -285,12 +274,12 @@ def main():
     proc, port = start_server()
     e = Client(port)
     check("users persisted across restart",
-          code(e.req({"cmd": "LOGIN", "username": "son", "password": "Xyz789"})) == 1000)
+          code(e.req({"cmd": "LOGIN", "username": "son", "password": "Abc123"})) == 1000)
     f2 = Client(port)
     check("locked account, wrong password -> 3003",
           code(f2.req({"cmd": "LOGIN", "username": "blocked", "password": "wrong1"})) == 3003)
-    check("locked account, right password -> 3004",
-          code(f2.req({"cmd": "LOGIN", "username": "blocked", "password": "Blocked1"})) == 3004)
+    check("locked account, right password -> 3003",
+          code(f2.req({"cmd": "LOGIN", "username": "blocked", "password": "Blocked1"})) == 3003)
     # Force rename() to fail inside the isolated test directory.
     backup = ACCOUNTS + ".saved"
     os.rename(ACCOUNTS, backup)
@@ -315,11 +304,10 @@ def main():
           lines and all(pattern.match(l) for l in lines))
     text = "\n".join(lines)
     check("no plaintext password in log",
-          "Abc123" not in text and "Xyz789" not in text and "Admin123" not in text)
+          "Abc123" not in text and "Admin123" not in text)
     check("passwords masked as ***", '"password":"***"' in text)
     check("request line format ip:port$user$request$code msg",
-          any(re.search(r"\$127\.0\.0\.1:\d+\$son\$\{\"cmd\":\"WHOAMI\"\}\$1000 OK$", l) for l in lines))
-    check("PING not logged", '"cmd":"PING"' not in text)
+          any(re.search(r"\$127\.0\.0\.1:\d+\$son\$\{\"cmd\":\"LOGOUT\"\}\$1000 OK$", l) for l in lines))
     check("CONNECT/DISCONNECT logged", "$CONNECT" in text and "DISCONNECT closed" in text)
     check("session replace logged", "DISCONNECT replaced" in text)
 

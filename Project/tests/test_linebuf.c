@@ -33,17 +33,16 @@ static void test_split_and_join(void)
     linebuf_init(&lb);
 
     /* nửa message: chưa có gì */
-    feed(&lb, "{\"cmd\":\"PI", strlen("{\"cmd\":\"PI"));
+    feed(&lb, "{\"cmd\":\"LOG", strlen("{\"cmd\":\"LOG"));
     CHECK(linebuf_next(&lb, out, sizeof out, &out_len) == 0);
 
     /* phần còn lại + message thứ hai dính liền */
-    const char *rest = "NG\"}\r\n{\"cmd\":\"X\"}\n";
+    const char *rest = "OUT\"}\r\n{\"cmd\":\"X\"}\n";
     feed(&lb, rest, strlen(rest));
     CHECK(linebuf_next(&lb, out, sizeof out, &out_len) == 1);
-    CHECK(strcmp(out, "{\"cmd\":\"PING\"}") == 0);
-    CHECK(out_len == 14);
-    CHECK(linebuf_next(&lb, out, sizeof out, &out_len) == 1);   /* chấp nhận \n đơn */
-    CHECK(strcmp(out, "{\"cmd\":\"X\"}") == 0);
+    CHECK(strcmp(out, "{\"cmd\":\"LOGOUT\"}") == 0);
+    CHECK(out_len == 16);
+    CHECK(linebuf_next(&lb, out, sizeof out, &out_len) == -2);  /* bỏ dòng dùng LF đơn */
     CHECK(linebuf_next(&lb, out, sizeof out, &out_len) == 0);
     CHECK(lb.len == 0);
 }

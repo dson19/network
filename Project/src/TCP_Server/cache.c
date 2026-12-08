@@ -47,14 +47,13 @@ User *cache_find(const char *username)
     return NULL;
 }
 
-User *cache_add(int64_t id, const char *username, Role role, int locked)
+User *cache_add(int64_t id, const char *username, int locked)
 {
     User *u = calloc(1, sizeof *u);
     if (u == NULL)
         return NULL;
     u->id = id;
     strncpy(u->username, username, USERNAME_MAX);
-    u->role = role;
     u->locked = locked;
     unsigned b = hash_name(username);
     u->next = table[b];
@@ -71,9 +70,4 @@ void cache_remove(User *u)
         *pp = u->next;
         free(u);
     }
-}
-
-const char *role_name(Role r)
-{
-    return r == ROLE_ADMIN ? "ADMIN" : "PLAYER";
 }

@@ -34,8 +34,8 @@ Window {
     onSignedInChanged: switchMode(false)
     Connections {
         target: session
-        onNotice: window.feedback = message
-        onRegistered: {
+        function onNotice(message) { window.feedback = message }
+        function onRegistered() {
             window.switchMode(false)
             window.feedback = "Đã tạo tài khoản. Hãy đăng nhập."
             password.forceActiveFocus()
@@ -69,13 +69,6 @@ Window {
                 font.pixelSize: window.width < 900 ? 37 : 50
                 font.bold: true
                 lineHeight: 0.92
-            }
-            Text {
-                Layout.fillWidth: true
-                Layout.maximumWidth: 330
-                text: "Lập phi đội 3 người, thách đấu đội khác và bắn hạ toàn bộ tàu đối phương. Mở rương kho báu để có coin mua vũ khí."
-                color: "#9ba8b8"
-                wrapMode: Text.WordWrap
             }
         }
         Rectangle {
@@ -119,7 +112,7 @@ Window {
                     id: submitButton
                     primary: true
                     Layout.fillWidth: true
-                    text: window.signup ? "TẠO TÀI KHOẢN" : "VÀO GAME"
+                    text: window.signup ? "TẠO TÀI KHOẢN" : "ĐĂNG NHẬP"
                     enabled: !session.busy
                     onClicked: window.submit()
                 }
@@ -143,17 +136,32 @@ Window {
             anchors.margins: 8
             anchors.leftMargin: 24
             Text { text: "PHI ĐỘI KHÔNG GIAN"; color: "white"; font.bold: true; Layout.fillWidth: true }
-            Text { text: session.pilot; color: "#c6d4e0" }
             Action { id: logoutButton; text: "THOÁT"; enabled: !session.busy; onClicked: session.logout() }
         }
     }
     Column {
         visible: window.signedIn
-        x: 24
-        y: 90
+        anchors.centerIn: parent
         spacing: 12
-        Text { text: "HANGAR"; font.pixelSize: 30; font.bold: true; color: "#e7edf4" }
-        Text { text: window.feedback; color: "#f0c17d" }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Trang chủ"
+            font.pixelSize: 32
+            font.bold: true
+            color: "#e7edf4"
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Xin chào, " + session.pilot
+            font.pixelSize: 18
+            color: "#a8b8c8"
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: window.feedback.length > 0
+            text: window.feedback
+            color: "#f0c17d"
+        }
     }
     Text {
         anchors.left: parent.left

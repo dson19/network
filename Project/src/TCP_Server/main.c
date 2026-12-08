@@ -165,8 +165,10 @@ int main(int argc, char **argv)
         return create_admin(&cfg, admin_name);
 
     cache_init();
-    if (session_load_users(cfg.accounts_path) != 0)
+    if (session_load_users(cfg.accounts_path) != 0) {
+        cache_free();
         return 1;
+    }
 
     /* Chặn SIGINT/SIGTERM ở mọi luồng; luồng chính nhận qua signalfd. */
     sigset_t set;

@@ -6,20 +6,11 @@ const char *proto_default_msg(int code)
 {
     switch (code) {
     case RC_OK:                return "OK";
-    case RC_BAD_FORMAT:        return "Bad format";
-    case RC_UNKNOWN_CMD:       return "Unknown command";
-    case RC_AUTH_BAD_PARAM:
-    case RC_BAD_PARAM:         return "Bad parameter";
-    case RC_MSG_TOO_LONG:      return "Message too long";
+    case RC_SYNTAX_ERROR:      return "Syntax error";
     case RC_NOT_LOGGED_IN:     return "Not logged in";
     case RC_ALREADY_LOGGED_IN: return "Already logged in";
     case RC_WRONG_CREDENTIALS: return "Wrong username or password";
-    case RC_ACCOUNT_LOCKED:    return "Account locked";
-    case RC_USERNAME_TAKEN:    return "Username taken";
-    case RC_INVALID_USERNAME:  return "Invalid username";
-    case RC_INVALID_PASSWORD:  return "Invalid password";
-    case RC_INTERNAL_ERROR:    return "Internal error";
-    case RC_SERVER_BUSY:       return "Server busy";
+    case RC_INTERNAL_ERROR:      return "Internal error";
     default:                   return "Error";
     }
 }

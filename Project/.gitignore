@@ -1,7 +1,5 @@
 build/
 /server
-data/
-logs/
 __pycache__/
 
 # LaTeX build files

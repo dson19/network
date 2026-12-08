@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!Makefile
+!server.conf
+!src/
+!src/**

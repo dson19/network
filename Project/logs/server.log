@@ -1,0 +1,43 @@
+[08/12/2026 23:19:21]$SERVER$START port=5500
+[08/12/2026 23:19:47]$127.0.0.1:54660$CONNECT
+[08/12/2026 23:19:47]$127.0.0.1:54660$-${"cmd":"REGISTER","password":"***","username":"ngohuy"}$1000 OK
+[08/12/2026 23:19:51]$127.0.0.1:54660$ngohuy${"cmd":"LOGIN","password":"***","username":"ngohuy"}$1000 OK
+[08/12/2026 23:19:56]$127.0.0.1:54660$ngohuy${"cmd":"LOGOUT"}$1000 OK
+[08/12/2026 23:19:59]$127.0.0.1:54660$ngohuy${"cmd":"LOGIN","password":"***","username":"ngohuy"}$1000 OK
+[08/12/2026 23:22:06]$127.0.0.1:54660$DISCONNECT closed
+[08/12/2026 23:40:55]$SERVER$SHUTDOWN signal=15
+[08/12/2026 23:40:56]$SERVER$START port=5500
+[08/12/2026 23:41:01]$127.0.0.1:60896$CONNECT
+[08/12/2026 23:41:01]$127.0.0.1:60896$ngohuy${"cmd":"LOGIN","password":"***","username":"ngohuy"}$1000 OK
+[08/12/2026 23:41:01]$127.0.0.1:60896$ngohuy${"cmd":"WHOAMI"}$1000 OK
+[08/12/2026 23:41:01]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_LIST"}$1000 OK
+[08/12/2026 23:41:01]$127.0.0.1:60896$ngohuy${"cmd":"PLAYER_LIST"}$1000 OK
+[08/12/2026 23:41:01]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_INVITE_LIST"}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_CREATE","name":"alo"}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"WHOAMI"}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_LIST"}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"PLAYER_LIST"}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_INVITE_LIST"}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_MEMBERS","team_id":1}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_JOIN_LIST"}$1000 OK
+[08/12/2026 23:41:28]$127.0.0.1:60896$ngohuy${"cmd":"CHALLENGE_LIST"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_DELETE"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"WHOAMI"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_LIST"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"PLAYER_LIST"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_INVITE_LIST"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"WHOAMI"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_LIST"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"PLAYER_LIST"}$1000 OK
+[08/12/2026 23:41:32]$127.0.0.1:60896$ngohuy${"cmd":"TEAM_INVITE_LIST"}$1000 OK
+[08/12/2026 23:41:33]$127.0.0.1:60896$ngohuy${"cmd":"LOGOUT"}$1000 OK
+[08/12/2026 23:41:38]$127.0.0.1:60896$DISCONNECT closed
+[08/12/2026 23:45:50]$SERVER$SHUTDOWN signal=15
+[08/12/2026 23:45:51]$SERVER$START port=5500
+[08/12/2026 23:46:08]$127.0.0.1:53130$CONNECT
+[08/12/2026 23:46:08]$127.0.0.1:53130$-${"cmd":"LOGIN","password":"***","username":"ngophuy"}$3003 Wrong username or password
+[08/12/2026 23:46:21]$127.0.0.1:53130$-${"cmd":"LOGIN","password":"***","username":"ngophuy"}$3003 Wrong username or password
+[08/12/2026 23:46:35]$127.0.0.1:53130$-${"cmd":"LOGIN","password":"***","username":"ngophuy"}$3003 Wrong username or password
+[08/12/2026 23:46:39]$127.0.0.1:53130$ngohuy${"cmd":"LOGIN","password":"***","username":"ngohuy"}$1000 OK
+[08/12/2026 23:46:44]$127.0.0.1:53130$ngohuy${"cmd":"LOGOUT"}$1000 OK
+[08/12/2026 23:46:47]$127.0.0.1:53130$DISCONNECT closed

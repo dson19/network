@@ -25,13 +25,11 @@ typedef struct Conn {
     LineBuf      in;            /* buffer nhận */
     char        *out;           /* buffer gửi: out[out_off .. out_len) chưa gửi */
     size_t       out_len, out_off, out_cap;
-    int          want_write;    /* đang theo dõi EPOLLOUT */
 
     struct User *user;          /* phiên: tài khoản đang đăng nhập, NULL nếu chưa */
     int          busy;          /* đang chờ pool; request sau phải xếp hàng */
 
     char        *req_text;      /* request hiện tại (đã che mật khẩu) để ghi log */
-    int          req_log;       /* 0: không ghi log request này (PING) */
 
     struct Conn *next_dead;
 } Conn;

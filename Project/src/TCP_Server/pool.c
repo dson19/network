@@ -77,7 +77,6 @@ void job_free(Job *j)
     if (!j)
         return;
     auth_wipe(j->pw, sizeof j->pw);
-    auth_wipe(j->pw2, sizeof j->pw2);
     free(j->text);
     free(j);
 }
@@ -85,7 +84,6 @@ void job_free(Job *j)
 static void push_result(Job *j)
 {
     auth_wipe(j->pw, sizeof j->pw);       /* luồng chính không cần mật khẩu nữa */
-    auth_wipe(j->pw2, sizeof j->pw2);
     pthread_mutex_lock(&res_mu);
     q_push(&res_q, j);
     pthread_mutex_unlock(&res_mu);
@@ -126,9 +124,9 @@ static void do_verify(Job *j)
     j->status = JOB_STATUS_OK;
 }
 
-static void do_hash_new(Job *j, const char *pw)
+static void do_hash_new(Job *j)
 {
-    if (auth_new_salt(j->salt) != 0 || auth_hash(pw, j->salt, j->iterations, j->hash) != 0)
+    if (auth_new_salt(j->salt) != 0 || auth_hash(j->pw, j->salt, j->iterations, j->hash) != 0)
         j->status = JOB_STATUS_ERROR;
     else
         j->status = JOB_STATUS_OK;
@@ -154,12 +152,7 @@ static void *worker_main(void *arg)
             do_verify(j);
             break;
         case JOB_HASH_NEW:
-            do_hash_new(j, j->pw);
-            break;
-        case JOB_CHANGE_PW:
-            do_verify(j);
-            if (j->status == JOB_STATUS_OK && j->ok)
-                do_hash_new(j, j->pw2);
+            do_hash_new(j);
             break;
         default:
             j->status = JOB_STATUS_ERROR;
@@ -194,8 +187,6 @@ static int run_write(Job *j)
     case JOB_W_INSERT_USER:
         return storage_user_create(j->username, j->hash, j->salt, j->iterations, j->role,
                                    &j->out_id);
-    case JOB_W_SET_PASSWORD:
-        return storage_user_set_password(j->user_id, j->hash, j->salt, j->iterations);
     default:
         return STORAGE_ERROR;
     }

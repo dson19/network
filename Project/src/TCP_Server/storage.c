@@ -295,25 +295,6 @@ int storage_user_create(const char *name, const uint8_t hash[HASH_LEN], const ui
     return rc;
 }
 
-int storage_user_set_password(int64_t id, const uint8_t hash[HASH_LEN], const uint8_t salt[SALT_LEN],
-                              int cost)
-{
-    pthread_mutex_lock(&mutex);
-    Account *a = by_id(id);
-    int rc = STORAGE_NOT_FOUND;
-    if (a) {
-        Account saved = *a;
-        memcpy(a->salt, salt, SALT_LEN);
-        memcpy(a->hash, hash, HASH_LEN);
-        a->iterations = cost;
-        rc = !save_meta(a) && !snapshot() ? STORAGE_OK : STORAGE_ERROR;
-        if (rc != STORAGE_OK) *a = saved;
-    }
-    pthread_mutex_unlock(&mutex);
-    return rc;
-}
-
-/* Used by the offline --create-admin command. */
 int storage_user_set_role(int64_t id, const char *role)
 {
     Account *a = by_id(id);

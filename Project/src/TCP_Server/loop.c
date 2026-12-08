@@ -1,8 +1,7 @@
 /*
- * Vòng lặp chính: 1 luồng dùng epoll theo dõi socket lắng nghe, mọi socket
+ * Vòng lặp chính: 1 luồng dùng poll theo dõi socket lắng nghe, mọi socket
  * client, eventfd của pool và signalfd (SIGINT/SIGTERM).
  * Đây là luồng duy nhất đọc/sửa state (kết nối, phiên, tài khoản trong RAM).
- * epoll dùng chế độ level-triggered (mặc định).
  */
 #include "conn.h"
 
@@ -10,11 +9,11 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/epoll.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -26,15 +25,13 @@
 #include "session.h"
 
 static const Config *g_cfg;
-static int g_epfd = -1;
 static Conn **g_conns;          /* chỉ mục theo fd */
 static size_t g_conns_cap;
 static uint64_t g_next_id = 1;
 static Conn *g_dead;            /* đã đóng, giải phóng cuối mỗi vòng */
 static int g_reserve_fd = -1;   /* fd dự phòng để xử lý EMFILE */
 
-/* Đánh dấu các fd đặc biệt trong epoll_event.data.ptr */
-static char TAG_LISTEN, TAG_EVENT, TAG_SIGNAL;
+enum { POLL_LISTENER, POLL_WORKERS, POLL_SIGNALS, POLL_CLIENTS };
 
 const Config *server_config(void)
 {
@@ -42,16 +39,6 @@ const Config *server_config(void)
 }
 
 /* ----------------------------- tiện ích ----------------------------- */
-
-static void update_events(Conn *c)
-{
-    if (c->state == CS_CLOSING)
-        return;
-    struct epoll_event ev = {0};
-    ev.events = (c->busy ? 0 : EPOLLIN) | (c->want_write ? EPOLLOUT : 0);
-    ev.data.ptr = c;
-    epoll_ctl(g_epfd, EPOLL_CTL_MOD, c->fd, &ev);
-}
 
 Conn *conn_find(int fd, uint64_t id)
 {
@@ -94,13 +81,8 @@ static void flush_out(Conn *c)
         conn_close(c, errno == ECONNRESET || errno == EPIPE ? "reset" : "send_error");
         return;
     }
-    int pending = c->out_off < c->out_len;
-    if (!pending)
+    if (c->out_off == c->out_len)
         c->out_off = c->out_len = 0;
-    if (pending != c->want_write) {
-        c->want_write = pending;
-        update_events(c);
-    }
 }
 
 void conn_send_line(Conn *c, const char *line)
@@ -144,11 +126,10 @@ void conn_close(Conn *c, const char *reason)
         return;
     session_on_close(c);                   /* hủy phiên nếu có */
     c->state = CS_CLOSING;
-    epoll_ctl(g_epfd, EPOLL_CTL_DEL, c->fd, NULL);
 
     /* Đóng "êm": gửi FIN sau phần đã gửi, rồi đọc bỏ dữ liệu client gửi dở.
      * Nếu close() khi còn dữ liệu chưa đọc, kernel gửi RST và client có thể
-     * mất luôn message cuối (ví dụ response 2004, FORCE_LOGOUT). */
+     * mất luôn message cuối (ví dụ lỗi dòng quá dài, FORCE_LOGOUT). */
     shutdown(c->fd, SHUT_WR);
     char junk[4096];
     for (int i = 0; i < 16 && recv(c->fd, junk, sizeof junk, MSG_DONTWAIT) > 0; i++)
@@ -181,8 +162,7 @@ static void message_too_long(Conn *c)
 {
     free(c->req_text);
     c->req_text = strdup("(message too long)");
-    c->req_log = 1;
-    respond(c, RC_MSG_TOO_LONG, NULL, NULL);
+    respond(c, RC_SYNTAX_ERROR, NULL, NULL);
     conn_close(c, "too_long");
 }
 
@@ -195,12 +175,11 @@ static void process_lines(Conn *c)
         int r = linebuf_next(&c->in, line, sizeof line, &len);
         if (r == 0)
             return;
-        if (r < 0) {
+        if (r == -1) {
             message_too_long(c);
             return;
         }
-        if (len > 0)                       /* bỏ qua dòng trống */
-            dispatch_line(c, line, len);
+        dispatch_line(c, line, r == -2 ? 0 : len);
     }
 }
 
@@ -209,7 +188,6 @@ void conn_set_busy(Conn *c, int busy)
     if (c->state == CS_CLOSING)
         return;
     c->busy = busy;
-    update_events(c);                      /* đang bận thì ngừng đọc socket */
     if (!busy)
         process_lines(c);
 }
@@ -254,7 +232,7 @@ static void on_accept(int lfd)
             if (errno == EINTR)
                 continue;
             if (errno == EMFILE || errno == ENFILE) {
-                /* Hết fd: nhả fd dự phòng để accept rồi đóng ngay, tránh epoll báo mãi. */
+                /* Hết fd: nhả fd dự phòng để accept rồi đóng ngay. */
                 if (g_reserve_fd >= 0) {
                     close(g_reserve_fd);
                     int tmp = accept(lfd, NULL, NULL);
@@ -281,14 +259,6 @@ static void on_accept(int lfd)
         inet_ntop(AF_INET, &addr.sin_addr, ip, sizeof ip);
         snprintf(c->peer, sizeof c->peer, "%s:%u", ip, (unsigned)ntohs(addr.sin_port));
 
-        struct epoll_event ev = {0};
-        ev.events = EPOLLIN;
-        ev.data.ptr = c;
-        if (epoll_ctl(g_epfd, EPOLL_CTL_ADD, fd, &ev) != 0) {
-            close(fd);
-            free(c);
-            continue;
-        }
         g_conns[fd] = c;
         log_conn(c, "CONNECT");
     }
@@ -337,14 +307,6 @@ static int open_listener(const Config *cfg, const char *port_file)
     return fd;
 }
 
-static int add_special(int fd, char *tag)
-{
-    struct epoll_event ev = {0};
-    ev.events = EPOLLIN;
-    ev.data.ptr = tag;
-    return epoll_ctl(g_epfd, EPOLL_CTL_ADD, fd, &ev);
-}
-
 static void on_pool_results(int efd)
 {
     uint64_t cnt;
@@ -384,59 +346,95 @@ int loop_run(const Config *cfg, const char *port_file)
     int sfd = signalfd(-1, &set, SFD_NONBLOCK | SFD_CLOEXEC);
 
     int efd;
-    if (sfd < 0 || pool_start(cfg, &efd) != 0)
+    if (sfd < 0)
         return -1;
+    if (pool_start(cfg, &efd) != 0) {
+        close(sfd);
+        return -1;
+    }
 
     int lfd = open_listener(cfg, port_file);
-    g_epfd = epoll_create1(EPOLL_CLOEXEC);
-    if (lfd < 0 || g_epfd < 0)
+    if (lfd < 0) {
+        pool_stop();
+        close(sfd);
         return -1;
+    }
     g_reserve_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
-    add_special(lfd, &TAG_LISTEN);
-    add_special(efd, &TAG_EVENT);
-    add_special(sfd, &TAG_SIGNAL);
 
-    struct epoll_event events[256];
+    struct pollfd *fds = NULL;
+    size_t fds_cap = 0;
     int sig = 0;
+    int rc = 0;
     while (!sig) {
-        int n = epoll_wait(g_epfd, events, 256, -1);
-        if (n < 0) {
-            if (errno == EINTR)
-                continue;
-            perror("epoll_wait");
-            break;
+        size_t cap = POLL_CLIENTS + g_conns_cap;
+        if (cap > fds_cap) {
+            struct pollfd *nfds = realloc(fds, cap * sizeof *nfds);
+            if (!nfds) {
+                perror("realloc pollfd");
+                rc = -1;
+                break;
+            }
+            fds = nfds;
+            fds_cap = cap;
         }
-        for (int i = 0; i < n; i++) {
-            void *p = events[i].data.ptr;
-            uint32_t e = events[i].events;
-            if (p == &TAG_LISTEN) {
-                on_accept(lfd);
-            } else if (p == &TAG_EVENT) {
-                on_pool_results(efd);
-            } else if (p == &TAG_SIGNAL) {
-                struct signalfd_siginfo si;
-                if (read(sfd, &si, sizeof si) == sizeof si)
-                    sig = (int)si.ssi_signo;
-            } else {
-                Conn *c = p;
-                if (c->state == CS_CLOSING)
-                    continue;
-                if (e & EPOLLIN)
-                    on_readable(c);        /* đọc trước để không bỏ sót dữ liệu cuối */
-                if (c->state != CS_CLOSING && (e & (EPOLLERR | EPOLLHUP)) && !(e & EPOLLIN))
-                    conn_close(c, "hangup");
-                if (c->state != CS_CLOSING && (e & EPOLLOUT))
-                    flush_out(c);
+
+        fds[POLL_LISTENER] = (struct pollfd){ .fd = lfd, .events = POLLIN };
+        fds[POLL_WORKERS] = (struct pollfd){ .fd = efd, .events = POLLIN };
+        fds[POLL_SIGNALS] = (struct pollfd){ .fd = sfd, .events = POLLIN };
+        nfds_t count = POLL_CLIENTS;
+        for (size_t fd = 0; fd < g_conns_cap; fd++) {
+            Conn *c = g_conns[fd];
+            if (c) {
+                fds[count++] = (struct pollfd){
+                    .fd = c->fd,
+                    .events = (c->busy ? 0 : POLLIN) |
+                              (c->out_off < c->out_len ? POLLOUT : 0),
+                };
             }
         }
+
+        if (poll(fds, count, -1) < 0) {
+            if (errno == EINTR)
+                continue;
+            perror("poll");
+            rc = -1;
+            break;
+        }
+        if (fds[POLL_SIGNALS].revents & POLLIN) {
+            struct signalfd_siginfo si;
+            if (read(sfd, &si, sizeof si) == sizeof si) {
+                sig = (int)si.ssi_signo;
+                break;
+            }
+        }
+        if (fds[POLL_WORKERS].revents & POLLIN)
+            on_pool_results(efd);
+
+        for (nfds_t i = POLL_CLIENTS; i < count; i++) {
+            short e = fds[i].revents;
+            Conn *c = g_conns[fds[i].fd];
+            if (!e || !c)
+                continue;
+            if (e & POLLIN)
+                on_readable(c);            /* đọc trước để không bỏ sót dữ liệu cuối */
+            if (c->state != CS_CLOSING && (e & (POLLERR | POLLHUP | POLLNVAL)) && !(e & POLLIN))
+                conn_close(c, "hangup");
+            if (c->state != CS_CLOSING && (e & POLLOUT))
+                flush_out(c);
+        }
+        /* Accept sau khi xử lý client để fd đóng trong vòng này có thể tái sử dụng an toàn. */
+        if (fds[POLL_LISTENER].revents & POLLIN)
+            on_accept(lfd);
         free_dead();
     }
 
     close(lfd);
     shutdown_all(sig);
     pool_stop();                           /* chờ DB writer ghi hết */
-    close(g_epfd);
+    if (g_reserve_fd >= 0)
+        close(g_reserve_fd);
     close(sfd);
     free(g_conns);
-    return 0;
+    free(fds);
+    return rc;
 }

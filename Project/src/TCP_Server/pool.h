@@ -16,10 +16,8 @@ typedef enum {
     /* chạy trên thread pool */
     JOB_VERIFY_LOGIN,     /* in: user_id (0 = không tồn tại), pw      out: ok */
     JOB_HASH_NEW,         /* in: pw, iterations                         out: salt, hash */
-    JOB_CHANGE_PW,        /* in: user_id, pw (cũ), pw2 (mới), iterations out: ok, salt, hash */
     /* chạy trên DB writer */
     JOB_W_INSERT_USER,    /* in: username, salt, hash, iterations, role out: out_id */
-    JOB_W_SET_PASSWORD,   /* in: user_id, salt, hash, iterations */
     JOB_W_LOG             /* in: text                      (không trả kết quả) */
 } JobType;
 
@@ -34,7 +32,6 @@ typedef struct Job {
     char     username[USERNAME_MAX + 1];
     char     role[8];
     char     pw[PASSWORD_MAX + 1];
-    char     pw2[PASSWORD_MAX + 1];
     int      iterations;
     uint8_t  salt[SALT_LEN];
     uint8_t  hash[HASH_LEN];
@@ -47,7 +44,7 @@ typedef struct Job {
     struct Job *next;
 } Job;
 
-/* Khởi động các luồng. *event_fd: fd để đăng ký vào epoll. */
+/* Khởi động các luồng. *event_fd: fd để theo dõi bằng poll. */
 int  pool_start(const Config *cfg, int *event_fd);
 
 /* Đẩy việc sang thread pool. Trả về -1 nếu hàng đợi đầy (server quá tải). */

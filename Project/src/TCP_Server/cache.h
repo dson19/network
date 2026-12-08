@@ -7,7 +7,6 @@
 
 struct Conn;
 
-typedef enum { ROLE_PLAYER, ROLE_ADMIN } Role;
 
 /*
  * Tài khoản nạp từ DB lên RAM, tồn tại cả khi offline.
@@ -16,7 +15,6 @@ typedef enum { ROLE_PLAYER, ROLE_ADMIN } Role;
 typedef struct User {
     int64_t       id;                     /* 0 khi đang chờ DB cấp (REGISTER) */
     char          username[USERNAME_MAX + 1];
-    Role          role;
     int           locked;
     int           pending;                /* 1: tên đang được giữ chỗ cho REGISTER */
     struct Conn  *conn;                   /* phiên hiện tại, NULL = offline */
@@ -30,10 +28,9 @@ void  cache_free(void);
 User *cache_find(const char *username);
 
 /* Thêm tài khoản; trả về NULL nếu hết bộ nhớ. */
-User *cache_add(int64_t id, const char *username, Role role, int locked);
+User *cache_add(int64_t id, const char *username, int locked);
 
 void  cache_remove(User *u);
 
-const char *role_name(Role r);
 
 #endif

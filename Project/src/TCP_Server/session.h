@@ -6,12 +6,9 @@
 #include "pool.h"
 
 /* Các lệnh tài khoản và phiên. */
-void cmd_ping(Conn *c, const cJSON *req);
 void cmd_register(Conn *c, const cJSON *req);
 void cmd_login(Conn *c, const cJSON *req);
 void cmd_logout(Conn *c, const cJSON *req);
-void cmd_whoami(Conn *c, const cJSON *req);
-void cmd_change_password(Conn *c, const cJSON *req);
 
 /* Kết quả từ thread pool / DB writer. Hàm giải phóng job hoặc gửi tiếp. */
 void session_on_result(Job *job);

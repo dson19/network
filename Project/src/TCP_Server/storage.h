@@ -20,8 +20,6 @@ int storage_user_get_credentials(int64_t user_id, uint8_t salt[SALT_LEN],
 int storage_user_create(const char *username, const uint8_t hash[HASH_LEN],
                         const uint8_t salt[SALT_LEN], int iterations, const char *role,
                         int64_t *out_id);
-int storage_user_set_password(int64_t user_id, const uint8_t hash[HASH_LEN],
-                              const uint8_t salt[SALT_LEN], int iterations);
 int storage_user_set_role(int64_t user_id, const char *role);
 
 #endif

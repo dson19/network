@@ -21,7 +21,7 @@ class Session : public QObject {
     int fd = -1;
     QSocketNotifier *reader = nullptr, *writer = nullptr;
     QByteArray incoming, outgoing;
-    QTimer deadline, heartbeat, retry;
+    QTimer deadline, retry;
     QString loginName;
     QByteArray loginSecret;
     int retryDelay = 1000;
@@ -100,7 +100,7 @@ class Session : public QObject {
                 if (cmd == "LOGIN") forgetLogin();
                 emit notice(cmd == "REGISTER" && code == RC_WRONG_CREDENTIALS ? "Không thể đăng ký với tên phi công này." :
                             code == RC_WRONG_CREDENTIALS ? "Tên phi công hoặc mật khẩu không hợp lệ." :
-                            QString("Máy chủ từ chối yêu cầu (%1).").arg(code));
+                            QString("%1 (%2)").arg(reply["msg"].toString()).arg(code));
             }
             emit changed();
         }
@@ -139,10 +139,6 @@ public:
         });
         deadline.setSingleShot(true);
         connect(&deadline, &QTimer::timeout, this, [this] { reset("Máy chủ không phản hồi."); });
-        connect(&heartbeat, &QTimer::timeout, this, [this] {
-            if (fd >= 0 && !busy()) sendRequest("PING");
-        });
-        heartbeat.start(20000);
     }
     ~Session() { forgetLogin(); if (fd >= 0) net_close(fd); }
     QString pilot() const { return name; }

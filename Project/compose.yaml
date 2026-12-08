@@ -1,0 +1,40 @@
+services:
+  server:
+    build:
+      context: .
+      target: server
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    ports:
+      - "127.0.0.1:5500:5500"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./logs
+        target: /app/logs
+        bind:
+          create_host_path: false
+
+  client:
+    profiles: [gui]
+    build:
+      context: .
+      target: client
+    # Client nhận địa chỉ IPv4, nên dùng localhost của container server.
+    network_mode: "service:server"
+    command: ["127.0.0.1", "5500"]
+    environment:
+      DISPLAY: "${DISPLAY:-:0}"
+      QT_QPA_PLATFORM: xcb
+      QT_QUICK_BACKEND: software
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - type: bind
+        source: /mnt/wslg/.X11-unix
+        target: /tmp/.X11-unix
+        read_only: true
+        bind:
+          create_host_path: false

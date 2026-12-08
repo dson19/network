@@ -8,7 +8,7 @@
 /*
  * Buffer nhận của 1 kết nối. TCP là luồng byte: 1 lần recv() có thể chỉ
  * có nửa message, hoặc nhiều message dính nhau. LineBuf gom byte lại và
- * tách ra từng message theo '\n' (bỏ '\r' đứng trước nếu có).
+ * tách ra từng message kết thúc bằng CRLF.
  *
  * Buffer có đúng MAX_LINE_BYTES byte. Đầy mà vẫn chưa thấy '\n' nghĩa là
  * message dài quá giới hạn.
@@ -34,6 +34,7 @@ void linebuf_commit(LineBuf *lb, size_t n);
  * Trả về  1: có message, *out_len là độ dài
  *         0: chưa đủ 1 message
  *        -1: buffer đầy mà không có '\n' (message quá dài)
+ *        -2: đã bỏ một dòng kết thúc bằng LF đơn
  */
 int linebuf_next(LineBuf *lb, char *out, size_t out_cap, size_t *out_len);
 

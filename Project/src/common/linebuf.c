@@ -25,9 +25,8 @@ int linebuf_next(LineBuf *lb, char *out, size_t out_cap, size_t *out_len)
         return lb->len == LINEBUF_CAP ? -1 : 0;
 
     size_t consumed = (size_t)(nl - lb->data) + 1;
-    size_t n = consumed - 1;
-    if (n > 0 && lb->data[n - 1] == '\r')
-        n--;
+    int has_crlf = consumed >= 2 && lb->data[consumed - 2] == '\r';
+    size_t n = consumed - (has_crlf ? 2 : 1);
     if (n >= out_cap)              /* không xảy ra khi out_cap >= LINEBUF_CAP */
         n = out_cap - 1;
 
@@ -37,5 +36,5 @@ int linebuf_next(LineBuf *lb, char *out, size_t out_cap, size_t *out_len)
 
     lb->len -= consumed;
     memmove(lb->data, lb->data + consumed, lb->len);
-    return 1;
+    return has_crlf ? 1 : -2;
 }
