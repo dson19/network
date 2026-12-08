@@ -196,7 +196,7 @@ Event \newline (S$\rightarrow$C) & \cmd{type}, \cmd{evt}, \cmd{data} & Server t�
 \midrule
 \multicolumn{3}{@{}l}{\textit{Trong trận (7xxx)}} \\
 \cmd{7001} & \cmd{NOT\_IN\_MATCH} & Không ở trong trận \\
-\cmd{7002} & \cmd{NOT\_YOUR\_TURN} & Không phải lượt của người chơi \\
+\cmd{7002} & \cmd{INVALID\_TURN} & Không được thao tác lúc này (chưa tới lượt hoặc tàu đã bị hạ) \\
 \cmd{7004} & \cmd{NOT\_ENOUGH\_COIN} & Không đủ coin \\
 \cmd{7005} & \cmd{CAPACITY\_FULL} & Đã đạt giới hạn \\
 \cmd{7007} & \cmd{INVALID\_ATTACK} & Tấn công không hợp lệ \\
@@ -368,12 +368,12 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Nạp đạn \newline \cmd{RELOAD} &
 \{"cmd":~"RELOAD", "index":~1\} &
-\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{index}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7007} chỗ này chưa lắp pháo\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
+\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu \cmd{index}, ngoài 0--3, hoặc chỗ chưa lắp pháo\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
 \midrule
 
 \normalfont Trả lời để mở rương \newline \cmd{CHEST\_ANSWER} &
 \{"cmd":~"CHEST\_\allowbreak{}ANSWER", "chest\_id":~7, "choice":~"B"\} &
-\textit{Phản hồi riêng cho người trả lời, \cmd{correct} là \cmd{true} nếu mở được rương và \cmd{false} nếu trả lời sai.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"correct":~true\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{chest\_id}, \cmd{choice} phải là A, B, C hoặc D\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7011} không thể trả lời rương này \\
+\textit{Phản hồi riêng cho người trả lời, \cmd{correct} là \cmd{true} nếu mở được rương và \cmd{false} nếu trả lời sai.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"correct":~true\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{chest\_id}, \cmd{choice} phải là A, B, C hoặc D\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7011} không thể trả lời rương này: rương đã đóng, ID không khớp, đã trả lời rồi, hoặc tàu đã bị hạ \\
 \midrule
 
 \normalfont Tấn công \newline \cmd{ATTACK} &
