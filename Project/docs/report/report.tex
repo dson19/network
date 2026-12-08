@@ -170,50 +170,43 @@ Event \newline (S$\rightarrow$C) & \cmd{type}, \cmd{evt}, \cmd{data} & Server t�
 \cmd{1000} & \cmd{OK} & Thành công \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Định dạng (2xxx)}} \\
-\cmd{2000} & \cmd{SYNTAX\_ERROR} & JSON sai, lệnh không tồn tại, thiếu/sai tham số hoặc message dài quá 8192 byte \\
+\cmd{2000} & \cmd{SYNTAX\_ERROR} & Sai cú pháp \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Tài khoản, phiên (3xxx)}} \\
 \cmd{3001} & \cmd{NOT\_LOGGED\_IN} & Chưa đăng nhập \\
-\cmd{3002} & \cmd{ALREADY\_LOGGED\_IN} & Kết nối này đã đăng nhập rồi \\
-\cmd{3003} & \cmd{INVALID\_CREDENTIALS} & Tên đăng nhập hoặc mật khẩu không hợp lệ, hoặc thông tin đăng nhập không đúng \\
-\cmd{3005} & \cmd{USERNAME\_TAKEN} & Tên đăng nhập đã tồn tại \\
+\cmd{3002} & \cmd{ALREADY\_LOGGED\_IN} & Đã đăng nhập \\
+\cmd{3003} & \cmd{INVALID\_CREDENTIALS} & Username hoặc password không hợp lệ \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Phân quyền (4xxx)}} \\
-\cmd{4001} & \cmd{FORBIDDEN} & Có quyền dùng lệnh nhưng không được làm với đối tượng này (ví dụ đội trưởng xóa đội khác) \\
-\cmd{4002} & \cmd{NOT\_CAPTAIN} & Người gọi không phải đội trưởng, kể cả khi chưa có đội \\
+\cmd{4002} & \cmd{NOT\_CAPTAIN} & Không phải đội trưởng \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Đội (5xxx)}} \\
 \cmd{5001} & \cmd{TEAM\_NOT\_FOUND} & Không tìm thấy đội \\
 \cmd{5002} & \cmd{TEAM\_NAME\_TAKEN} & Tên đội đã tồn tại \\
-\cmd{5004} & \cmd{ALREADY\_IN\_TEAM} & Người chơi đã ở trong một đội \\
-\cmd{5006} & \cmd{TEAM\_UNAVAILABLE} & Đội không available \\
-\cmd{5007} & \cmd{USER\_NOT\_FOUND} & Không tìm thấy người chơi, hoặc người được mời không còn online \\
-\cmd{5008} & \cmd{NOT\_A\_MEMBER} & Người này không ở trong đội \\
-\cmd{5009} & \cmd{REQUEST\_NOT\_FOUND} & Không có lời xin vào hoặc lời mời tương ứng \\
-\cmd{5010} & \cmd{ALREADY\_PENDING} & Đã có lời xin vào, lời mời hoặc lời thách đấu giữa hai đội \\
+\cmd{5004} & \cmd{ALREADY\_IN\_TEAM} & Đã ở trong đội \\
+\cmd{5006} & \cmd{TEAM\_UNAVAILABLE} & Đội không khả dụng \\
+\cmd{5007} & \cmd{USER\_NOT\_FOUND} & Không tìm thấy người chơi \\
+\cmd{5008} & \cmd{NOT\_A\_MEMBER} & Không phải thành viên của đội \\
+\cmd{5009} & \cmd{REQUEST\_NOT\_FOUND} & Không tìm thấy yêu cầu \\
+\cmd{5010} & \cmd{ALREADY\_PENDING} & Yêu cầu đang chờ xử lý \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Thách đấu và bắt đầu trận (6xxx)}} \\
-\cmd{6002} & \cmd{CHALLENGE\_NOT\_FOUND} & Không có lời thách đấu hợp lệ cho thao tác này \\
-\cmd{6003} & \cmd{SAME\_TEAM} & Không thể thách đấu chính đội mình \\
+\cmd{6002} & \cmd{CHALLENGE\_NOT\_FOUND} & Không tìm thấy lời thách đấu \\
+\cmd{6003} & \cmd{SAME\_TEAM} & Cùng một đội \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Trong trận (7xxx)}} \\
 \cmd{7001} & \cmd{NOT\_IN\_MATCH} & Không ở trong trận \\
-\cmd{7002} & \cmd{NOT\_YOUR\_TURN} & Chưa tới lượt \\
-\cmd{7003} & \cmd{SHIP\_DESTROYED} & Tàu của mình đã bị hạ \\
+\cmd{7002} & \cmd{NOT\_YOUR\_TURN} & Không phải lượt của người chơi \\
 \cmd{7004} & \cmd{NOT\_ENOUGH\_COIN} & Không đủ coin \\
-\cmd{7005} & \cmd{CAPACITY\_FULL} & Đã đủ 3 laze, đủ 4 tên lửa, hoặc đã có 2 lớp giáp còn đầy \\
-\cmd{7006} & \cmd{INVALID\_TARGET} & Mục tiêu không hợp lệ (đồng đội, đã chết, không tồn tại) \\
-\cmd{7007} & \cmd{INVALID\_ATTACK} & Trộn 2 loại pháo, chọn trùng khẩu, số tên lửa sai, hoặc không chọn vũ khí nào \\
-\cmd{7008} & \cmd{NO\_AMMO} & Khẩu được chọn đã hết đạn, hoặc không đủ tên lửa \\
-\cmd{7009} & \cmd{NO\_RESERVE} & Hết thùng đạn hoặc bộ nguồn để reload \\
+\cmd{7005} & \cmd{CAPACITY\_FULL} & Đã đạt giới hạn \\
+\cmd{7007} & \cmd{INVALID\_ATTACK} & Tấn công không hợp lệ \\
+\cmd{7009} & \cmd{NO\_RESERVE} & Hết đạn dự trữ \\
 \cmd{7010} & \cmd{HP\_FULL} & HP đã đầy \\
-\cmd{7011} & \cmd{NO\_CHEST} & ID không khớp với rương đang nhận câu trả lời, hoặc rương đã đóng hay hết hạn \\
-\cmd{7012} & \cmd{CHEST\_ACTIVE} & Trận đang chờ trả lời rương, các thao tác chiến đấu đang tạm dừng \\
-\cmd{7014} & \cmd{NO\_GUN} & Chỗ được chọn chưa lắp pháo \\
-\cmd{7015} & \cmd{CHEST\_ALREADY\_ANSWERED} & Người chơi đã gửi một lựa chọn hợp lệ cho rương này \\
+\cmd{7011} & \cmd{INVALID\_CHEST} & Rương không hợp lệ \\
+\cmd{7012} & \cmd{CHEST\_ACTIVE} & Đang có rương chờ trả lời \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Server (9xxx)}} \\
-\cmd{9001} & \cmd{INTERNAL\_ERROR} & Lỗi phía server: không lưu được thay đổi tài khoản vào file, hoặc server quá tải (hàng đợi thread pool đầy) \\
+\cmd{9001} & \cmd{INTERNAL\_ERROR} & Lỗi nội bộ server \\
 \bottomrule
 \caption{Mã kết quả}\label{tab:codes}
 \end{longtable}
@@ -245,12 +238,12 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Đăng ký \newline \cmd{REGISTER} &
 \{"cmd":~"REGISTER", "username":~"son", "password":~"Abc123"\} &
-\textit{Thành công sau khi lưu tài khoản vào file:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3002} kết nối này đang đăng nhập\newline \cmd{3003} username không dài 3--20 ký tự, chứa ký tự ngoài chữ/số/\cmd{\_}, hoặc password không dài 6--64 ký tự\newline \cmd{3005} tên đã tồn tại (không phân biệt hoa thường)\newline \cmd{9001} không lưu được tài khoản vào file, hoặc hàng đợi thread pool đầy \\
+\textit{Thành công, chưa tự đăng nhập:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~null\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3002} kết nối này đang đăng nhập\newline \cmd{3003} username hoặc password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
 \midrule
 
 \normalfont Đăng nhập \newline \cmd{LOGIN} &
 \{"cmd":~"LOGIN", "username":~"son", "password":~"Abc123"\} &
-\textit{Thành công:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~null\}\}}\newline \textit{Thành công, đang có trận dở; server gửi tiếp \cmd{MATCH\_RESUME}:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~5\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3002} kết nối này đã đăng nhập\newline \cmd{3003} username/password sai định dạng, tài khoản không tồn tại hoặc mật khẩu không đúng\newline \cmd{9001} hàng đợi thread pool đầy \\
+\textit{Thành công:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~null\}\}}\newline \textit{Thành công, đang có trận dở; server gửi tiếp \cmd{MATCH\_RESUME}:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~5\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3002} kết nối này đã đăng nhập\newline \cmd{3003} username hoặc password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
 \midrule
 
 \normalfont Đăng xuất \newline \cmd{LOGOUT} &
@@ -265,7 +258,7 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Đổi mật khẩu \newline \cmd{CHANGE\_PASSWORD} &
 \{"cmd":~"CHANGE\_\allowbreak{}PASSWORD", "old\_password":~"Abc123", "new\_password":~"Xyz789"\} &
-\textit{Thành công sau khi lưu thay đổi vào file, phiên giữ nguyên:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{3003} mật khẩu cũ sai hoặc mật khẩu mới không dài 6--64 ký tự\newline \cmd{9001} không lưu được thay đổi vào file, hoặc hàng đợi thread pool đầy \\
+\textit{Thành công sau khi lưu thay đổi vào file, phiên giữ nguyên:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{3003} password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
 \midrule
 
 \normalfont Tạo đội \newline \cmd{TEAM\_CREATE} &
@@ -274,8 +267,8 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 \midrule
 
 \normalfont Xóa đội \newline \cmd{TEAM\_DELETE} &
-\{"cmd":~"TEAM\_\allowbreak{}DELETE", "team\_id":~5\} &
-\textit{Chỉ đội trưởng được xóa đội mình.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{4001} đội trưởng xóa đội khác\newline \cmd{5001} không có đội này\newline \cmd{5006} đội không available \\
+\{"cmd":~"TEAM\_\allowbreak{}DELETE"\} &
+\textit{Chỉ đội trưởng được xóa đội mình.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{5006} đội không available \\
 \midrule
 
 \normalfont Danh sách đội \newline \cmd{TEAM\_LIST} &
@@ -365,27 +358,27 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Mua vật phẩm \newline \cmd{BUY} &
 \{"cmd":~"BUY", "item":~"LASER", "qty":~1\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{item}, \cmd{qty}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7003} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7002} chưa tới lượt\newline \cmd{7004} không đủ coin cho toàn bộ \cmd{qty}\newline \cmd{7005} đã đủ 3 laze, 4 tên lửa, hoặc 2 lớp giáp còn đầy \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{item}, \cmd{qty}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7004} không đủ coin cho toàn bộ \cmd{qty}\newline \cmd{7005} đã đủ 3 laze, 4 tên lửa, hoặc 2 lớp giáp còn đầy \\
 \midrule
 
 \normalfont Sửa tàu \newline \cmd{REPAIR} &
 \{"cmd":~"REPAIR", "hp":~150\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{hp}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7003} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7002} chưa tới lượt\newline \cmd{7004} không đủ coin\newline \cmd{7010} HP đã đầy \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{hp}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7004} không đủ coin\newline \cmd{7010} HP đã đầy \\
 \midrule
 
 \normalfont Nạp đạn \newline \cmd{RELOAD} &
 \{"cmd":~"RELOAD", "index":~1\} &
-\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{index}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7003} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7014} chỗ này chưa lắp pháo\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
+\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{index}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7007} chỗ này chưa lắp pháo\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
 \midrule
 
 \normalfont Trả lời để mở rương \newline \cmd{CHEST\_ANSWER} &
 \{"cmd":~"CHEST\_\allowbreak{}ANSWER", "chest\_id":~7, "choice":~"B"\} &
-\textit{Phản hồi riêng cho người trả lời, \cmd{correct} là \cmd{true} nếu mở được rương và \cmd{false} nếu trả lời sai.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"correct":~true\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{chest\_id}, \cmd{choice} phải là A, B, C hoặc D\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7003} tàu đã bị hạ\newline \cmd{7011} ID rương không khớp, rương đã đóng hoặc hết hạn\newline \cmd{7015} đã trả lời rương này \\
+\textit{Phản hồi riêng cho người trả lời, \cmd{correct} là \cmd{true} nếu mở được rương và \cmd{false} nếu trả lời sai.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"correct":~true\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{chest\_id}, \cmd{choice} phải là A, B, C hoặc D\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7011} không thể trả lời rương này \\
 \midrule
 
 \normalfont Tấn công \newline \cmd{ATTACK} &
 \{"cmd":~"ATTACK", "target":~4, "indexes":~[1, 2], "missiles":~1\} &
-\textit{Thành công, lượt kết thúc:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7003} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7002} chưa tới lượt\newline \cmd{7006} mục tiêu là đồng đội, đã bị hạ hoặc không ở trong trận\newline \cmd{7007} trộn pháo tự động với laze, chọn trùng khẩu, hoặc không chọn vũ khí nào\newline \cmd{7014} chọn chỗ chưa lắp pháo\newline \cmd{7008} khẩu được chọn đã hết đạn, hoặc không đủ tên lửa \\
+\textit{Thành công, lượt kết thúc:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7007} tấn công không hợp lệ \\
 \bottomrule
 \caption{Request và response message của toàn bộ lệnh}\label{tab:commands-detail}
 \end{longtable}
@@ -619,6 +612,7 @@ Khi thao tác của một người ảnh hưởng tới người khác, server g
 \midrule
 -- & Client kết nối tới server & Tạo kết nối mới, đưa vào danh sách \cmd{pollfd} & \cmd{CONNECTED} \\
 \cmd{CONNECTED} & Nhận \cmd{LOGIN} hợp lệ & Giao việc kiểm tra mật khẩu cho thread pool & \cmd{AUTH\_PENDING} \\
+\cmd{CONNECTED} & Nhận \cmd{LOGIN} hợp lệ nhưng server gặp lỗi nội bộ & Trả \cmd{9001} & \cmd{CONNECTED} \\
 \cmd{AUTH\_PENDING} & Thông tin đăng nhập không đúng & Trả \cmd{3003} & \cmd{CONNECTED} \\
 \cmd{AUTH\_PENDING} & Mật khẩu đúng & Thay phiên cũ nếu có, tạo phiên, trả \cmd{1000} & \cmd{LOGGED\_IN} \\
 \cmd{AUTH\_PENDING} & Mất kết nối & Đóng kết nối, bỏ kết quả kiểm tra mật khẩu về sau & \cmd{CLOSED} \\
