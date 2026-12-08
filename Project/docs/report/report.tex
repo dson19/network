@@ -631,4 +631,50 @@ Phiên kết thúc khi client đăng xuất hoặc đóng kết nối, mất m�
 
 Sau khi hủy phiên, server hủy các lời mời và lời xin vào của người chơi. Nếu đội đang rảnh, người chơi tự rời đội và server hủy các lời thách đấu liên quan vì thành viên đã thay đổi. Nếu đang trong trận, server giữ tàu ở trạng thái offline (\cmd{MATCH\_UPDATE} với \cmd{action} là \cmd{DISCONNECTED}) và bỏ qua lượt của người đó. Cả đội offline liên tục 120 giây thì đội đó thua.
 
+% =====================================================================
+\section{Đề xuất rút gọn phạm vi}\label{sec:scope}
+
+Thiết kế ở các phần trên bao phủ đủ 23 chức năng (39 điểm). Nhóm đề xuất rút gọn phạm vi cài đặt còn 13 chức năng (22 điểm), vẫn giữ trọn luồng chơi: đăng ký $\rightarrow$ đăng nhập $\rightarrow$ lập đội $\rightarrow$ thách đấu $\rightarrow$ vào trận $\rightarrow$ tấn công $\rightarrow$ kết quả. Đề xuất này chờ giảng viên duyệt.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}P{0.12\linewidth} L r@{}}
+\toprule
+\textbf{Nhóm} & \textbf{Chức năng giữ lại} & \textbf{Điểm} \\
+\midrule
+Nền tảng & Xử lý truyền dòng & 1 \\
+ & Cài đặt cơ chế vào/ra socket trên server & 2 \\
+ & Ghi log hoạt động & 1 \\
+Tài khoản & Đăng ký và quản lý tài khoản & 2 \\
+ & Đăng nhập và quản lý phiên & 2 \\
+Đội & Tạo đội chơi & 1 \\
+ & Liệt kê danh sách đội chơi & 1 \\
+ & Yêu cầu tham gia một đội và phê duyệt & 2 \\
+ & Mời tham gia vào đội và phê duyệt & 2 \\
+Trận & Gửi/chấp nhận lời thách đấu & 2 \\
+ & Bắt đầu cuộc chơi & 1 \\
+ & Tấn công & 4 \\
+ & Xác định kết quả cuộc chơi & 1 \\
+\midrule
+ & \textbf{Tổng} & \textbf{22} \\
+\bottomrule
+\end{tabularx}
+\caption{Các chức năng giữ lại}\label{tab:scope-keep}
+\end{table}
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}P{0.38\linewidth} r L@{}}
+\toprule
+\textbf{Chức năng bỏ} & \textbf{Điểm} & \textbf{Lý do} \\
+\midrule
+Kiểm soát quyền truy cập & 2 & Vẫn chặn lệnh khi chưa đăng nhập hoặc không phải đội trưởng, nhưng không tính là chức năng riêng \\
+Xóa đội, liệt kê thành viên, rời đội, xóa thành viên & 4 & Không nằm trên luồng chơi chính \\
+Thả rương, mở rương kho báu & 4 & Rương chỉ để kiếm coin mua trang bị, mà cửa hàng cũng được đề xuất bỏ \\
+Mua giáp, mua vũ khí, sửa tàu & 7 & Bỏ toàn bộ cửa hàng \\
+\midrule
+\textbf{Tổng} & \textbf{17} & \\
+\bottomrule
+\end{tabularx}
+\caption{Các chức năng đề xuất bỏ}\label{tab:scope-drop}
+\end{table}
+
 \end{document}
