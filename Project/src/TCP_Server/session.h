@@ -22,7 +22,7 @@ void session_on_close(Conn *c);
 /* Gửi FORCE_LOGOUT với reason và hủy phiên (không đóng kết nối). */
 void session_force_logout(Conn *c, const char *reason);
 
-/* Nạp tài khoản từ DB lên RAM lúc khởi động. */
-int  session_load_users(const char *db_path);
+/* Nạp tên tài khoản vào bảng tra phiên lúc khởi động. */
+int  session_load_users(const char *accounts_path);
 
 #endif

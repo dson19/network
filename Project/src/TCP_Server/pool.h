@@ -20,7 +20,6 @@ typedef enum {
     /* chạy trên DB writer */
     JOB_W_INSERT_USER,    /* in: username, salt, hash, iterations, role out: out_id */
     JOB_W_SET_PASSWORD,   /* in: user_id, salt, hash, iterations */
-    JOB_W_TOUCH_LOGIN,    /* in: user_id, when             (không trả kết quả) */
     JOB_W_LOG             /* in: text                      (không trả kết quả) */
 } JobType;
 
@@ -39,7 +38,6 @@ typedef struct Job {
     int      iterations;
     uint8_t  salt[SALT_LEN];
     uint8_t  hash[HASH_LEN];
-    int64_t  when;
     char    *text;            /* dòng log, đã có '\n' */
 
     int      status;          /* JOB_STATUS_* */

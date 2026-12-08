@@ -13,6 +13,7 @@
 enum {
     RC_OK                 = 1000,
 
+    RC_AUTH_BAD_PARAM     = 2000,
     RC_BAD_FORMAT         = 2001,
     RC_UNKNOWN_CMD        = 2002,
     RC_BAD_PARAM          = 2003,

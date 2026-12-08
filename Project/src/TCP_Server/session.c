@@ -94,17 +94,13 @@ static void load_one(int64_t id, const char *username, const char *role, int loc
         (*count)++;
 }
 
-int session_load_users(const char *db_path)
+int session_load_users(const char *accounts_path)
 {
-    sqlite3 *db;
-    if (storage_open(db_path, &db) != 0)
-        return -1;
     int count = 0;
-    int rc = storage_load_users(db, load_one, &count);
-    storage_close(db);
+    int rc = storage_load_users(load_one, &count);
     if (rc != STORAGE_OK)
         return -1;
-    printf("Loaded %d account(s) from %s\n", count, db_path);
+    printf("Loaded %d account(s) from %s\n", count, accounts_path);
     return 0;
 }
 
@@ -127,15 +123,15 @@ void cmd_register(Conn *c, const cJSON *req)
     const char *name = get_str(req, "username");
     const char *pw = get_str(req, "password");
     if (!name || !pw) {
-        respond(c, RC_BAD_PARAM, NULL, NULL);
+        respond(c, RC_AUTH_BAD_PARAM, NULL, NULL);
         return;
     }
     if (!proto_valid_username(name)) {
-        respond(c, RC_INVALID_USERNAME, NULL, NULL);
+        respond(c, RC_WRONG_CREDENTIALS, NULL, NULL);
         return;
     }
     if (!proto_valid_password(pw)) {
-        respond(c, RC_INVALID_PASSWORD, NULL, NULL);
+        respond(c, RC_WRONG_CREDENTIALS, NULL, NULL);
         return;
     }
     if (pool_readonly()) {
@@ -143,7 +139,7 @@ void cmd_register(Conn *c, const cJSON *req)
         return;
     }
     if (cache_find(name)) {                /* đã có, hoặc đang có người đăng ký tên này */
-        respond(c, RC_USERNAME_TAKEN, NULL, NULL);
+        respond(c, RC_WRONG_CREDENTIALS, NULL, NULL);
         return;
     }
 
@@ -179,10 +175,14 @@ void cmd_login(Conn *c, const cJSON *req)
     const char *name = get_str(req, "username");
     const char *pw = get_str(req, "password");
     if (!name || !pw) {
-        respond(c, RC_BAD_PARAM, NULL, NULL);
+        respond(c, RC_AUTH_BAD_PARAM, NULL, NULL);
         return;
     }
 
+    if (!proto_valid_password(pw)) {
+        respond(c, RC_WRONG_CREDENTIALS, NULL, NULL);
+        return;
+    }
     Job *j = job_for(c, JOB_VERIFY_LOGIN);
     if (!j) {
         respond(c, RC_INTERNAL_ERROR, NULL, NULL);
@@ -290,13 +290,6 @@ static void finish_login(Conn *c, Job *j)
     cJSON_AddStringToObject(data, "role", role_name(u->role));
     cJSON_AddNullToObject(data, "team_id");     /* chưa có chức năng đội */
     respond(c, RC_OK, NULL, data);
-
-    Job *touch = job_new(JOB_W_TOUCH_LOGIN);
-    if (touch) {
-        touch->user_id = u->id;
-        touch->when = (int64_t)time(NULL);
-        pool_submit_write(touch);
-    }
 }
 
 /* REGISTER bước 2: đã băm xong, chuyển sang DB writer để INSERT. */
@@ -331,11 +324,18 @@ static void register_inserted(Conn *c, Job *j)
     } else {
         if (u && u->pending)
             cache_remove(u);
-        code = j->status == JOB_STATUS_CONSTRAINT ? RC_USERNAME_TAKEN : RC_INTERNAL_ERROR;
+        code = j->status == JOB_STATUS_CONSTRAINT ? RC_WRONG_CREDENTIALS : RC_INTERNAL_ERROR;
         msg = code == RC_INTERNAL_ERROR ? "Server is read-only" : NULL;
     }
     if (c) {
-        respond(c, code, msg, NULL);
+        cJSON *data = NULL;
+        if (code == RC_OK) {
+            data = cJSON_CreateObject();
+            cJSON_AddNumberToObject(data, "user_id", (double)u->id);
+            cJSON_AddStringToObject(data, "username", u->username);
+            cJSON_AddNullToObject(data, "team_id");
+        }
+        respond(c, code, msg, data);
         conn_set_busy(c, 0);
     }
     job_free(j);

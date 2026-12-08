@@ -8,6 +8,7 @@ const char *proto_default_msg(int code)
     case RC_OK:                return "OK";
     case RC_BAD_FORMAT:        return "Bad format";
     case RC_UNKNOWN_CMD:       return "Unknown command";
+    case RC_AUTH_BAD_PARAM:
     case RC_BAD_PARAM:         return "Bad parameter";
     case RC_MSG_TOO_LONG:      return "Message too long";
     case RC_NOT_LOGGED_IN:     return "Not logged in";
