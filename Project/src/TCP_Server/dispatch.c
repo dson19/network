@@ -6,6 +6,7 @@
 #include "log.h"
 #include "protocol.h"
 #include "session.h"
+#include "game.h"
 
 typedef void (*Handler)(Conn *c, const cJSON *req);
 
@@ -17,6 +18,24 @@ static const struct {
 } COMMANDS[] = {
     { "REGISTER",        0, cmd_register },
     { "LOGIN",           0, cmd_login },
+    { "CHANGE_PASSWORD", 1, cmd_change_password },
+    { "WHOAMI", 1, cmd_game },
+    { "TEAM_CREATE", 1, cmd_game },
+    { "TEAM_LIST", 1, cmd_game },
+    { "PLAYER_LIST", 1, cmd_game },
+    { "TEAM_JOIN_REQUEST", 1, cmd_game },
+    { "TEAM_JOIN_LIST", 1, cmd_game },
+    { "TEAM_JOIN_REPLY", 1, cmd_game },
+    { "TEAM_INVITE", 1, cmd_game },
+    { "TEAM_INVITE_LIST", 1, cmd_game },
+    { "TEAM_INVITE_REPLY", 1, cmd_game },
+    { "CHALLENGE_SEND", 1, cmd_game },
+    { "CHALLENGE_LIST", 1, cmd_game },
+    { "CHALLENGE_REPLY", 1, cmd_game },
+    { "CHALLENGE_CANCEL", 1, cmd_game },
+    { "CHALLENGE_START", 1, cmd_game },
+    { "GAME_STATE", 1, cmd_game },
+    { "ATTACK", 1, cmd_game },
     { "LOGOUT",          1, cmd_logout },
 };
 

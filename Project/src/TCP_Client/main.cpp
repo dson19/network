@@ -23,7 +23,7 @@ class Session : public QObject {
     QByteArray incoming, outgoing;
     QTimer deadline, retry;
     QString loginName;
-    QByteArray loginSecret;
+    QByteArray loginSecret, newSecret;
     int retryDelay = 1000;
     bool resuming = false;
 
@@ -54,6 +54,8 @@ class Session : public QObject {
         incoming.clear();
         name.clear();
         pending.clear();
+        newSecret.fill(0);
+        newSecret.clear();
         if (reconnect) {
             resuming = true;
             retry.start(retryDelay);
@@ -77,6 +79,7 @@ class Session : public QObject {
             incoming.remove(0, end + 1);
             if (reply["type"] == "evt") {
                 if (reply["evt"] == "FORCE_LOGOUT") return reset("Phiên đăng nhập đã kết thúc.", false);
+                emit message(reply["evt"].toString(), reply["data"].toObject().toVariantMap());
                 continue;
             }
             if (reply["type"] != "res" || pending.isEmpty()) return reset("Phản hồi không hợp lệ.");
@@ -91,6 +94,7 @@ class Session : public QObject {
                     resuming = false;
                     retryDelay = 1000;
                 }
+                if (cmd == "CHANGE_PASSWORD") loginSecret = newSecret;
                 if (cmd == "REGISTER") emit registered();
                 if (cmd == "LOGOUT") {
                     forgetLogin();
@@ -102,7 +106,10 @@ class Session : public QObject {
                             code == RC_WRONG_CREDENTIALS ? "Tên phi công hoặc mật khẩu không hợp lệ." :
                             QString("%1 (%2)").arg(reply["msg"].toString()).arg(code));
             }
+            newSecret.fill(0);
+            newSecret.clear();
             emit changed();
+            if (code == RC_OK) emit message(cmd, reply["data"].toObject().toVariantMap());
         }
         if (incoming.size() >= MAX_LINE_BYTES) reset("Phản hồi quá dài.");
     }
@@ -157,9 +164,15 @@ public:
         }
         sendRequest(signup ? "REGISTER" : "LOGIN", {{"username", username}, {"password", password}});
     }
+    Q_INVOKABLE void request(QString cmd, QVariantMap fields) {
+        if (busy() || name.isEmpty()) return;
+        if (cmd == "CHANGE_PASSWORD") newSecret = fields.value("new_password").toString().toUtf8();
+        sendRequest(cmd, QJsonObject::fromVariantMap(fields));
+    }
     Q_INVOKABLE void logout() { sendRequest("LOGOUT"); }
 signals:
     void changed();
+    void message(QString kind, QVariantMap data);
     void registered();
     void notice(QString message);
 };

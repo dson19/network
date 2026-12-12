@@ -15,7 +15,7 @@ BUILD   = build
 
 COMMON_SRC = src/common/cJSON.c src/common/protocol.c src/common/linebuf.c
 SERVER_SRC = src/TCP_Server/main.c src/TCP_Server/config.c src/TCP_Server/cache.c src/TCP_Server/auth.c src/TCP_Server/storage.c \
-             src/TCP_Server/pool.c src/TCP_Server/log.c src/TCP_Server/loop.c src/TCP_Server/dispatch.c src/TCP_Server/session.c
+             src/TCP_Server/pool.c src/TCP_Server/log.c src/TCP_Server/loop.c src/TCP_Server/dispatch.c src/TCP_Server/session.c src/TCP_Server/game.c src/TCP_Server/match.c
 
 COMMON_OBJ = $(COMMON_SRC:%.c=$(BUILD)/%.o)
 SERVER_OBJ = $(SERVER_SRC:%.c=$(BUILD)/%.o)
@@ -44,6 +44,7 @@ test-unit: $(BUILD)/test_linebuf
 
 test-integration: server
 	python3 -I tests/test_session.py ./server
+	python3 tests/test_game.py ./server
 
 test: test-unit test-integration
 

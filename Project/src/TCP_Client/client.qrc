@@ -1,1 +1,1 @@
-<RCC><qresource prefix="/"><file>Main.qml</file><file>Action.qml</file><file>Field.qml</file></qresource></RCC>
+<RCC><qresource prefix="/"><file>Main.qml</file><file>Action.qml</file><file>Field.qml</file><file>Ship.qml</file><file>Lobby.qml</file><file>Battle.qml</file></qresource></RCC>

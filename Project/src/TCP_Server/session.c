@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "cache.h"
+#include "game.h"
 #include "dispatch.h"
 #include "log.h"
 #include "protocol.h"
@@ -55,8 +56,10 @@ static void attach(Conn *c, User *u)
 static void detach(Conn *c)
 {
     if (c->user) {
-        if (c->user->conn == c)
+        if (c->user->conn == c) {
             c->user->conn = NULL;
+            game_offline(c->user);
+        }
         c->user = NULL;
     }
     if (c->state == CS_LOGGED_IN)
@@ -188,6 +191,33 @@ void cmd_login(Conn *c, const cJSON *req)
     conn_set_busy(c, 1);
 }
 
+void cmd_change_password(Conn *c, const cJSON *req)
+{
+    const char *old = get_str(req, "old_password");
+    const char *next = get_str(req, "new_password");
+    if (!old || !next) {
+        respond(c, RC_SYNTAX_ERROR, NULL, NULL);
+        return;
+    }
+    if (!proto_valid_password(old) || !proto_valid_password(next)) {
+        respond(c, RC_WRONG_CREDENTIALS, NULL, NULL);
+        return;
+    }
+    Job *j = job_for(c, JOB_CHANGE_PASSWORD);
+    if (j) {
+        j->user_id = c->user->id;
+        j->iterations = server_config()->pbkdf2_iterations;
+        copy_str(j->pw, sizeof j->pw, old);
+        copy_str(j->new_pw, sizeof j->new_pw, next);
+        if (pool_submit_read(j) == 0) {
+            conn_set_busy(c, 1);
+            return;
+        }
+        job_free(j);
+    }
+    respond(c, RC_INTERNAL_ERROR, NULL, NULL);
+}
+
 void cmd_logout(Conn *c, const cJSON *req)
 {
     (void)req;
@@ -217,10 +247,8 @@ static void finish_login(Conn *c, Job *j)
     Conn *old = u->conn;
     attach(c, u);
 
-    cJSON *data = cJSON_CreateObject();
-    cJSON_AddNumberToObject(data, "user_id", (double)u->id);
-    cJSON_AddStringToObject(data, "username", u->username);
-    respond(c, RC_OK, NULL, data);
+    respond(c, RC_OK, NULL, game_identity(u));
+    game_online(u, old != NULL);
     if (old) {
         session_force_logout(old, "REPLACED");
         conn_close(old, "replaced");
@@ -268,6 +296,7 @@ static void register_inserted(Conn *c, Job *j)
             data = cJSON_CreateObject();
             cJSON_AddNumberToObject(data, "user_id", (double)u->id);
             cJSON_AddStringToObject(data, "username", u->username);
+            cJSON_AddNullToObject(data, "team_id");
         }
         respond(c, code, msg, data);
         conn_set_busy(c, 0);
@@ -279,6 +308,22 @@ void session_on_result(Job *j)
 {
     Conn *c = conn_find(j->fd, j->conn_id);   /* NULL nếu kết nối đã đóng */
     switch (j->type) {
+    case JOB_CHANGE_PASSWORD:
+        if (c && j->ok && j->status == JOB_STATUS_OK) {
+            j->type = JOB_W_PASSWORD;
+            pool_submit_write(j);
+            break;
+        }
+        /* fall through */
+    case JOB_W_PASSWORD:
+        if (c) {
+            int code = j->status == JOB_STATUS_ERROR ? RC_INTERNAL_ERROR :
+                       j->status == JOB_STATUS_CONSTRAINT || !j->ok ? RC_WRONG_CREDENTIALS : RC_OK;
+            respond(c, code, NULL, NULL);
+            conn_set_busy(c, 0);
+        }
+        job_free(j);
+        break;
     case JOB_VERIFY_LOGIN:
         if (c) {
             finish_login(c, j);

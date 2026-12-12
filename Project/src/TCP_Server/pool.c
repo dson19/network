@@ -76,6 +76,7 @@ void job_free(Job *j)
 {
     if (!j)
         return;
+    auth_wipe(j->new_pw, sizeof j->new_pw);
     auth_wipe(j->pw, sizeof j->pw);
     free(j->text);
     free(j);
@@ -83,6 +84,7 @@ void job_free(Job *j)
 
 static void push_result(Job *j)
 {
+    auth_wipe(j->new_pw, sizeof j->new_pw);
     auth_wipe(j->pw, sizeof j->pw);       /* luồng chính không cần mật khẩu nữa */
     pthread_mutex_lock(&res_mu);
     q_push(&res_q, j);
@@ -121,6 +123,7 @@ static void do_verify(Job *j)
         return;
     }
     j->ok = found && auth_equal(calc, stored);
+    if (j->ok) memcpy(j->previous, stored, HASH_LEN);
     j->status = JOB_STATUS_OK;
 }
 
@@ -150,6 +153,13 @@ static void *worker_main(void *arg)
         switch (j->type) {
         case JOB_VERIFY_LOGIN:
             do_verify(j);
+            break;
+        case JOB_CHANGE_PASSWORD:
+            do_verify(j);
+            if (j->ok) {
+                memcpy(j->pw, j->new_pw, sizeof j->pw);
+                do_hash_new(j);
+            }
             break;
         case JOB_HASH_NEW:
             do_hash_new(j);
@@ -184,6 +194,8 @@ static void write_log_text(const char *text)
 static int run_write(Job *j)
 {
     switch (j->type) {
+    case JOB_W_PASSWORD:
+        return storage_change_password(j->user_id, j->previous, j->hash, j->salt, j->iterations);
     case JOB_W_INSERT_USER:
         return storage_user_create(j->username, j->hash, j->salt, j->iterations, j->role,
                                    &j->out_id);

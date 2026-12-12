@@ -10,6 +10,19 @@ const char *proto_default_msg(int code)
     case RC_NOT_LOGGED_IN:     return "Not logged in";
     case RC_ALREADY_LOGGED_IN: return "Already logged in";
     case RC_WRONG_CREDENTIALS: return "Wrong username or password";
+    case 4002: return "Captain only";
+    case 5001: return "Team not found";
+    case 5002: return "Team name taken";
+    case 5004: return "Already in a team";
+    case 5006: return "Team unavailable";
+    case 5007: return "Player offline or unknown";
+    case 5009: return "Request not found";
+    case 5010: return "Already pending";
+    case 6002: return "Challenge not found or not ready";
+    case 6003: return "Same team";
+    case 7001: return "Not in match";
+    case 7002: return "Invalid turn";
+    case 7007: return "Invalid attack";
     case RC_INTERNAL_ERROR:      return "Internal error";
     default:                   return "Error";
     }

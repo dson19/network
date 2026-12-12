@@ -23,6 +23,7 @@
 #include "log.h"
 #include "pool.h"
 #include "session.h"
+#include "game.h"
 
 static const Config *g_cfg;
 static Conn **g_conns;          /* chỉ mục theo fd */
@@ -124,7 +125,6 @@ void conn_close(Conn *c, const char *reason)
 {
     if (c->state == CS_CLOSING)
         return;
-    session_on_close(c);                   /* hủy phiên nếu có */
     c->state = CS_CLOSING;
 
     /* Đóng "êm": gửi FIN sau phần đã gửi, rồi đọc bỏ dữ liệu client gửi dở.
@@ -150,6 +150,7 @@ static void free_dead(void)
     while (g_dead) {
         Conn *c = g_dead;
         g_dead = c->next_dead;
+        session_on_close(c); /* Không đổi đội hình giữa lúc đang gửi event. */
         free(c->out);
         free(c->req_text);
         free(c);
@@ -393,7 +394,7 @@ int loop_run(const Config *cfg, const char *port_file)
             }
         }
 
-        if (poll(fds, count, -1) < 0) {
+        if (poll(fds, count, match_timers()) < 0) {
             if (errno == EINTR)
                 continue;
             perror("poll");
@@ -407,6 +408,7 @@ int loop_run(const Config *cfg, const char *port_file)
                 break;
             }
         }
+        match_timers();
         if (fds[POLL_WORKERS].revents & POLLIN)
             on_pool_results(efd);
 
@@ -430,6 +432,7 @@ int loop_run(const Config *cfg, const char *port_file)
 
     close(lfd);
     shutdown_all(sig);
+    game_clear();
     pool_stop();                           /* chờ DB writer ghi hết */
     if (g_reserve_fd >= 0)
         close(g_reserve_fd);

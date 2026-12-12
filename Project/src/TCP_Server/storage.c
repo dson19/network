@@ -302,3 +302,22 @@ int storage_user_set_role(int64_t id, const char *role)
     a->admin = strcmp(role, "ADMIN") == 0;
     return save_meta(a) ? STORAGE_ERROR : STORAGE_OK;
 }
+
+int storage_change_password(int64_t id, const uint8_t *previous, const uint8_t *hash,
+                            const uint8_t *salt, int cost)
+{
+    pthread_mutex_lock(&mutex);
+    Account *a = by_id(id);
+    int rc = STORAGE_CONSTRAINT;
+    /* A second session may have changed the password during hashing. */
+    if (a && auth_equal(a->hash, previous)) {
+        Account old = *a;
+        memcpy(a->hash, hash, HASH_LEN);
+        memcpy(a->salt, salt, SALT_LEN);
+        a->iterations = cost;
+        rc = save_meta(a) || snapshot() ? STORAGE_ERROR : STORAGE_OK;
+        if (rc != STORAGE_OK) *a = old;
+    }
+    pthread_mutex_unlock(&mutex);
+    return rc;
+}

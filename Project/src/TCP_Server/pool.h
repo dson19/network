@@ -15,9 +15,11 @@
 typedef enum {
     /* chạy trên thread pool */
     JOB_VERIFY_LOGIN,     /* in: user_id (0 = không tồn tại), pw      out: ok */
+    JOB_CHANGE_PASSWORD,
     JOB_HASH_NEW,         /* in: pw, iterations                         out: salt, hash */
     /* chạy trên DB writer */
     JOB_W_INSERT_USER,    /* in: username, salt, hash, iterations, role out: out_id */
+    JOB_W_PASSWORD,
     JOB_W_LOG             /* in: text                      (không trả kết quả) */
 } JobType;
 
@@ -32,6 +34,8 @@ typedef struct Job {
     char     username[USERNAME_MAX + 1];
     char     role[8];
     char     pw[PASSWORD_MAX + 1];
+    char     new_pw[PASSWORD_MAX + 1];
+    uint8_t  previous[HASH_LEN];
     int      iterations;
     uint8_t  salt[SALT_LEN];
     uint8_t  hash[HASH_LEN];
