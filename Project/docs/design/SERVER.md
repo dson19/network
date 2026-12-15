@@ -260,7 +260,7 @@ Giữ cùng kiểu log với các bài tập (HW4): mỗi bản ghi là **1 dòn
 | Request của client | Mọi request kèm mã kết quả, cả thành công lẫn thất bại. Riêng `PING` không ghi vì client gửi định kỳ mỗi 20 giây |
 | Kết nối | `CONNECT`; `DISCONNECT` kèm lý do (`closed`, `idle`, `too_long`, `replaced`, `locked`, `send_buffer_full`) |
 | `SERVER`, trong trận | `MATCH_START`, `TURN_SKIPPED`, `CHEST_RESULT` khi hết giờ rương (ghi `question_id`, không ghi đáp án), `SHIP_DESTROYED`, `MATCH_END`, `MATCH_ABORTED` |
-| `SERVER`, hệ thống | Khởi động, tắt, nạp câu hỏi (kể cả khối câu hỏi sai định dạng), lỗi ghi DB, chuyển chế độ chỉ đọc |
+| `SERVER`, hệ thống | Khởi động, tắt, nạp câu hỏi (kể cả khối câu hỏi sai định dạng) |
 
 ### 5.3. Cách ghi
 

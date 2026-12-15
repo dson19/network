@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/eventfd.h>
-#include <time.h>
 #include <unistd.h>
 
 #include "storage.h"
@@ -59,7 +58,6 @@ static pthread_t writer;
 static int efd = -1;
 static int log_fd = -1;
 
-static atomic_int readonly_flag;
 static atomic_int running_flag;
 
 /* ------------------------------------------------------------------ */
@@ -92,13 +90,6 @@ static void push_result(Job *j)
     uint64_t one = 1;
     ssize_t r = write(efd, &one, sizeof one);
     (void)r;
-}
-
-static void sleep_ms(long ms)
-{
-    struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L };
-    while (nanosleep(&ts, &ts) == -1 && errno == EINTR)
-        ;
 }
 
 /* ---------------------------- thread pool ---------------------------- */
@@ -204,20 +195,6 @@ static int run_write(Job *j)
     }
 }
 
-static void enter_readonly(void)
-{
-    if (atomic_exchange(&readonly_flag, 1) == 0) {
-        char line[160];
-        time_t now = time(NULL);
-        struct tm tm;
-        localtime_r(&now, &tm);
-        char ts[32];
-        strftime(ts, sizeof ts, "%d/%m/%Y %H:%M:%S", &tm);
-        snprintf(line, sizeof line, "[%s]$SERVER$FILE_READONLY account file write failed 3 times\n", ts);
-        write_log_text(line);
-    }
-}
-
 static void *writer_main(void *arg)
 {
     (void)arg;
@@ -236,17 +213,7 @@ static void *writer_main(void *arg)
             continue;
         }
 
-        int res = STORAGE_ERROR;
-        if (!atomic_load(&readonly_flag)) {
-            for (int attempt = 0; attempt < 3; attempt++) {
-                res = run_write(j);
-                if (res != STORAGE_ERROR)
-                    break;
-                sleep_ms(100);
-            }
-            if (res == STORAGE_ERROR)
-                enter_readonly();
-        }
+        int res = run_write(j);
         j->status = res == STORAGE_OK ? JOB_STATUS_OK
                   : res == STORAGE_CONSTRAINT ? JOB_STATUS_CONSTRAINT
                   : JOB_STATUS_ERROR;
@@ -318,11 +285,6 @@ Job *pool_take_results(void)
     res_q.len = 0;
     pthread_mutex_unlock(&res_mu);
     return all;
-}
-
-int pool_readonly(void)
-{
-    return atomic_load(&readonly_flag);
 }
 
 int pool_running(void)

@@ -120,10 +120,6 @@ void cmd_register(Conn *c, const cJSON *req)
         respond(c, RC_WRONG_CREDENTIALS, NULL, NULL);
         return;
     }
-    if (pool_readonly()) {
-        respond(c, RC_INTERNAL_ERROR, "Server is read-only", NULL);
-        return;
-    }
     if (cache_find(name)) {                /* đã có, hoặc đang có người đăng ký tên này */
         respond(c, RC_WRONG_CREDENTIALS, NULL, NULL);
         return;
@@ -278,7 +274,6 @@ static void register_inserted(Conn *c, Job *j)
 {
     User *u = cache_find(j->username);
     int code = RC_OK;
-    const char *msg = NULL;
     if (j->status == JOB_STATUS_OK && u && u->pending) {
         u->id = j->out_id;
         u->pending = 0;
@@ -286,7 +281,6 @@ static void register_inserted(Conn *c, Job *j)
         if (u && u->pending)
             cache_remove(u);
         code = j->status == JOB_STATUS_CONSTRAINT ? RC_WRONG_CREDENTIALS : RC_INTERNAL_ERROR;
-        msg = code == RC_INTERNAL_ERROR ? "Server is read-only" : NULL;
     }
     if (c) {
         cJSON *data = NULL;
@@ -296,7 +290,7 @@ static void register_inserted(Conn *c, Job *j)
             cJSON_AddStringToObject(data, "username", u->username);
             cJSON_AddNullToObject(data, "team_id");
         }
-        respond(c, code, msg, data);
+        respond(c, code, NULL, data);
         conn_set_busy(c, 0);
     }
     job_free(j);

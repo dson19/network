@@ -16,7 +16,7 @@ Report dòng 518–527 mô tả một file bốn cột. [storage.c](../src/TCP_S
 
 ### 2. Luồng ghi file khác thiết kế
 
-Report dòng 525 giao luồng chính tạo bản cập nhật, chờ ghi thành công rồi cập nhật RAM. Thực tế [pool.c](../src/TCP_Server/pool.c#L225) lấy từng việc từ hàng đợi FIFO. Luồng ghi sửa danh sách `Account` dưới mutex, ghi file tạm, đổi tên và hoàn tác nếu lỗi. Luồng chính quản lý `User` riêng. Worker đọc thông tin đăng nhập có thể phải chờ ghi đĩa. Sau ba lần lỗi ghi liên tiếp cho một việc, server chuyển sang chỉ đọc.
+Report dòng 525 giao luồng chính tạo bản cập nhật, chờ ghi thành công rồi cập nhật RAM. Thực tế [pool.c](../src/TCP_Server/pool.c#L202) lấy từng việc từ hàng đợi FIFO. Luồng ghi sửa danh sách `Account` dưới mutex, ghi file tạm, đổi tên và hoàn tác nếu lỗi. Luồng chính quản lý `User` riêng. Worker đọc thông tin đăng nhập có thể phải chờ ghi đĩa.
 
 **Ít thay đổi nhất** — Nếu được sửa report, mô tả đúng vai trò hai danh sách và luồng ghi. Nếu phải giữ nguyên report, chuyển việc tạo bản cập nhật về luồng chính. Giữ quy tắc chỉ trả thành công sau khi lưu và kiểm thử trường hợp ghi thất bại.
 
@@ -67,10 +67,6 @@ Các bản lecture là tài liệu tóm tắt. Phân biệt giữa hàm được
 | TCP | Lec03–04 có chuyển địa chỉ, thứ tự byte, `socket/bind/listen/accept/connect/send/recv`, tùy chọn socket và `MSG_NOSIGNAL`. Giữ tầng socket C. `getsockopt` kiểm tra `SO_ERROR` giúp client biết kết quả connect không chặn. |
 | Đồng thời | Lec05 có `pthread_create`, `pthread_cond_wait`, mutex, đánh thức và thu hồi luồng. Report yêu cầu hai worker và luồng ghi FIFO, nêu rõ `pthread_join`. Giữ mô hình này. |
 | I/O | Lec06–07 có `poll`, `POLLIN/POLLOUT`, `fcntl`, `O_NONBLOCK`. Giữ cách tính timeout gần nhất bằng quét trận. Không cần thêm heap, heartbeat hoặc idle timeout 60 giây. Report dòng 145 và 591 cho phép giữ kết nối rảnh. |
-
-### Nên bỏ hoặc thay trước
-
-**Phần hỗ trợ ngoài đặc tả.** `pool.c:239–248` có retry, `nanosleep` và chế độ chỉ đọc. Có thể chỉ trả `9001` cho lần ghi lỗi, giữ trạng thái cũ và cho phép thử lại ở yêu cầu sau.
 
 ### Ngoại lệ có lý do để giữ
 

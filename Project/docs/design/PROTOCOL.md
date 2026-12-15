@@ -248,7 +248,7 @@ Request nhắm tới một người khác (`TEAM_INVITE`, `TEAM_JOIN_REPLY`, `TE
 | 7012 | CHEST_ACTIVE | Đang mở rương, chỉ được trả lời câu hỏi |
 | 7013 | CHEST_EXPIRED | Hết giờ trả lời rương |
 | 7014 | NO_GUN | Chỗ được chọn chưa lắp pháo |
-| **9001** | INTERNAL_ERROR | Lỗi phía server, hoặc server đang ở chế độ chỉ đọc do lỗi ghi DB (DATABASE.md mục 2.3) |
+| **9001** | INTERNAL_ERROR | Lỗi phía server |
 | 9002 | SERVER_BUSY | Server quá tải, thử lại sau |
 
 ---
@@ -307,7 +307,7 @@ Quy định:
 | 3005 | `Username taken` |
 | 3006 | `Invalid username` |
 | 3007 | `Invalid password` |
-| 9001 | `Server is read-only` |
+| 9001 | `Internal error` |
 | 9002 | `Server busy` |
 
 ### 4.3. Đội

@@ -59,9 +59,6 @@ void pool_submit_write(Job *job);
 /* Lấy toàn bộ Job đã xong (danh sách nối qua ->next). */
 Job *pool_take_results(void);
 
-/* 1 nếu ghi file đã lỗi liên tục và server chuyển sang chế độ chỉ đọc. */
-int  pool_readonly(void);
-
 /* 1 nếu các luồng đang chạy (log chỉ được ghi khi đó). */
 int  pool_running(void);
 
