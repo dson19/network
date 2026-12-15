@@ -21,6 +21,7 @@
 #include "cache.h"
 #include "dispatch.h"
 #include "log.h"
+#include "nonblocking.h"
 #include "pool.h"
 #include "session.h"
 #include "team.h"
@@ -229,7 +230,7 @@ static void on_accept(int lfd)
     for (;;) {
         struct sockaddr_in addr;
         socklen_t alen = sizeof addr;
-        int fd = accept4(lfd, (struct sockaddr *)&addr, &alen, SOCK_NONBLOCK | SOCK_CLOEXEC);
+        int fd = accept(lfd, (struct sockaddr *)&addr, &alen);
         if (fd < 0) {
             if (errno == EINTR)
                 continue;
@@ -247,6 +248,10 @@ static void on_accept(int lfd)
             return;                        /* EAGAIN: đã nhận hết */
         }
 
+        if (set_nonblocking(fd) < 0) {
+            close(fd);
+            continue;
+        }
         Conn *c = calloc(1, sizeof *c);
         if (!c || ensure_slot(fd) != 0) {
             free(c);
@@ -270,9 +275,14 @@ static void on_accept(int lfd)
 
 static int open_listener(const Config *cfg)
 {
-    int fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         perror("socket");
+        return -1;
+    }
+    if (set_nonblocking(fd) < 0) {
+        perror("fcntl");
+        close(fd);
         return -1;
     }
     int one = 1;

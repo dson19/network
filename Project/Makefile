@@ -2,7 +2,7 @@
 #        make clean
 #
 # Bắt buộc -std=c11 vì bài được chấm bằng GCC 9.4 trên Ubuntu 20.04.
-# -D_GNU_SOURCE: dưới -std=c11 glibc ẩn accept4, strdup, strcasestr...
+# -D_GNU_SOURCE: dưới -std=c11 glibc ẩn strdup, strcasestr...
 
 CC      ?= gcc
 CFLAGS  ?= -O2          # cờ tùy chọn, ví dụ: make CFLAGS="-O0 -g -fsanitize=address"

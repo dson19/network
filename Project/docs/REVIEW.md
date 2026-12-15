@@ -70,8 +70,7 @@ Các bản lecture là tài liệu tóm tắt. Phân biệt giữa hàm được
 
 ### Nên bỏ hoặc thay trước
 
-1. **`accept4` và cờ Linux.** Ở `loop.c:232,273`, có thể dùng `socket` và `accept` thường, sau đó dùng chung cách đặt non-blocking của Lec07 cho listener, socket vừa nhận và client. Đọc `F_GETFL` trước khi đặt `F_SETFL` với `flags | O_NONBLOCK`. `net.c:16` hiện đặt thẳng cờ. Nếu vẫn cần close-on-exec, xử lý riêng vì đây là cờ descriptor.
-2. **Phần hỗ trợ ngoài đặc tả.** `pool.c:239–248` có retry, `nanosleep` và chế độ chỉ đọc. Có thể chỉ trả `9001` cho lần ghi lỗi, giữ trạng thái cũ và cho phép thử lại ở yêu cầu sau.
+**Phần hỗ trợ ngoài đặc tả.** `pool.c:239–248` có retry, `nanosleep` và chế độ chỉ đọc. Có thể chỉ trả `9001` cho lần ghi lỗi, giữ trạng thái cũ và cho phép thử lại ở yêu cầu sau.
 
 ### Ngoại lệ có lý do để giữ
 

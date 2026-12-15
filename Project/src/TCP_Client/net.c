@@ -1,7 +1,7 @@
 #include "net.h"
+#include "nonblocking.h"
 #include <arpa/inet.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -13,7 +13,7 @@ int net_open(const char *address, unsigned short port)
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0)
         return -1;
-    if (fcntl(fd, F_SETFL, O_NONBLOCK) == 0 &&
+    if (set_nonblocking(fd) == 0 &&
         (connect(fd, (struct sockaddr *)&peer, sizeof peer) == 0 || errno == EINPROGRESS))
         return fd;
     close(fd);
