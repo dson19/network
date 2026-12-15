@@ -388,6 +388,20 @@ def group_kill(port):
     check("dead ship skipped in the turn order", turns[:3] == [b1.id, a0.id, a1.id], turns)
 
 
+def group_messages(port):
+    section("response messages")
+    a, b = start_group(port)
+    cases = [({"cmd": "BUY", "item": "MISSILE", "qty": 1}, 7004, "Not enough coin"),
+             ({"cmd": "BUY", "item": "MISSILE", "qty": 5}, 7005, "Capacity full"),
+             ({"cmd": "RELOAD", "index": 0}, 7009, "No reserve"),
+             ({"cmd": "REPAIR", "hp": 1}, 7010, "HP full"),
+             ({"cmd": "ATTACK", "target": a.id}, 7007, "Invalid attack")]
+    for req, code, msg in cases:
+        a.send(req)
+        res = a.recv()
+        check("%s -> %d %s" % (req["cmd"], code, msg), res["code"] == code and res["msg"] == msg, res)
+
+
 def main(port):
     group_start(port)
     group_buy_general(port)
@@ -399,6 +413,7 @@ def main(port):
     group_attack_errors(port)
     group_damage(port)
     group_kill(port)
+    group_messages(port)
 
 
 if __name__ == "__main__":
