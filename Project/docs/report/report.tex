@@ -75,7 +75,7 @@
 
 \textbf{Mục tiêu thiết kế.}
 \begin{itemize}
-  \item Đáp ứng đầy đủ 23 chức năng của barem (39 điểm).
+  \item Cài đặt 17/23 chức năng của barem (29/39 điểm), phạm vi ở Mục~\ref{sec:scope}.
   \item Server chịu được nhiều kết nối và nhiều trận chạy cùng lúc.
   \item Server là bên quyết định duy nhất: client không tự tính luật chơi.
   \item Biên dịch và chạy được trên Ubuntu 20.04, GCC 9.4. Mọi phần đụng tới socket Linux viết bằng C chuẩn \cmd{-std=c11} (server và tầng socket của client); giao diện client viết bằng C++ + Qt 5.12 Quick (QML).
@@ -87,13 +87,13 @@
 \subsection{Đội và trận đấu}
 \begin{itemize}
   \item Đội hoạt động như \emph{party} khi ghép trận: chỉ tồn tại trong RAM của server, gồm những người đang online. Mỗi đội có 3 slot cố định (0, 1, 2), tối đa 3 người; slot quyết định thứ tự lượt chơi trong trận.
-  \item Thành viên mất kết nối khi đội không ở trong trận thì tự rời đội. Mất kết nối trong trận thì vẫn ở trong đội tới hết trận để còn vào lại được. Chỉ mời được người đang online và chưa có đội; đội trưởng chọn từ danh sách những người này.
-  \item Không có lệnh chuyển đội trưởng. Khi đội trưởng rời đội hoặc mất kết nối ngoài trận, server tự chọn thành viên còn lại có slot nhỏ nhất làm đội trưởng mới; nếu không còn ai thì xóa đội.
+  \item Người chơi vào đội bằng cách xin vào và được đội trưởng duyệt. Đội trưởng được xóa thành viên hoặc xóa cả đội khi đội không ở trong trận. Không có lệnh rời đội: thành viên đăng xuất hoặc mất kết nối khi đội không ở trong trận thì tự rời đội. Mất kết nối trong trận thì vẫn ở trong đội tới hết trận để còn vào lại được.
+  \item Không có lệnh chuyển đội trưởng. Khi đội trưởng rời đội, server tự chọn thành viên còn lại có slot nhỏ nhất làm đội trưởng mới; nếu không còn ai thì xóa đội.
   \item Hết trận, đội giữ các thành viên còn online và có thể thách đấu tiếp.
   \item Chỉ hai đội cùng số người mới thách đấu được nhau. Đội trưởng thách đấu đội khác. Sau khi đội trưởng đội nhận chấp nhận, đội trưởng đội gửi dùng \cmd{CHALLENGE\_START} để bắt đầu trận.
   \item Mỗi cặp đội có tối đa một lời thách đấu. Server ghi nhận việc chấp nhận trên lời thách đấu. Hai đội vẫn quản lý thành viên bình thường cho đến khi trận bắt đầu. Nếu một đội đổi thành viên hoặc bị xóa, server hủy các lời thách đấu liên quan.
   \item Khi bắt đầu trận, server kiểm tra lời thách đấu đã được chấp nhận và hai đội còn rảnh, có cùng số thành viên. Server dùng lời thách đấu này để tạo trận, hủy các lời thách đấu khác liên quan đến hai đội, rồi gửi \cmd{MATCH\_START} và xử lý lượt đầu tiên. Trong trận, server từ chối các thao tác quản lý của hai đội.
-  \item Mỗi trận có thời gian lượt 30 giây, thời gian trả lời rương 30 giây và coin ban đầu bằng 0.
+  \item Mỗi trận có thời gian lượt 30 giây và mỗi người có 1000 coin ban đầu.
   \item Mỗi trận reset toàn bộ: coin, trang bị, HP, đạn. Coin tính riêng từng người.
 \end{itemize}
 
@@ -101,16 +101,18 @@
 Tàu khởi đầu có HP 1000, Amor 0 và 1 pháo tự động với 50 viên đạn.
 
 \begin{table}[H]\centering\small
-\begin{tabularx}{\linewidth}{@{}l l l L@{}}
+\begin{tabularx}{\linewidth}{@{}P{0.25\linewidth} l P{0.17\linewidth} L@{}}
 \toprule
-\textbf{Trang bị} & \textbf{Giá (coin)} & \textbf{Thông số} & \textbf{Ghi chú} \\
+\textbf{Trang bị (\cmd{item})} & \textbf{Giá (coin)} & \textbf{Thông số} & \textbf{Ghi chú} \\
 \midrule
-Pháo tự động & có sẵn & Damage 10/viên & Đúng 1 khẩu, không bỏ, không mua thêm. Thùng đạn 100 coin/50 viên \\
-Pháo laze & 1000/khẩu & Damage 100/phát & Tối đa 3 khẩu: tàu có 4 chỗ lắp pháo đánh số 0--3, chỗ 0 là pháo tự động, chỗ 1--3 là laze lắp theo thứ tự mua. Bộ nguồn 100 coin/10 phát \\
-Tên lửa & 2000/quả & Damage 800 & Dùng 1 lần, không chiếm chỗ lắp pháo, mang tối đa 4 quả \\
-Giáp cơ bản & 1000 & Amor 500 & Tối đa 2 lớp, cộng dồn; không mua được nếu cả 2 lớp đang đầy \\
-Giáp tăng cường & 2000 & Amor 1500 & Tối đa 2 lớp, cộng dồn; không mua được nếu cả 2 lớp đang đầy \\
-Sửa tàu & 1/HP & -- & Tối đa 1000 HP; tàu đã chết không sửa được \\
+Pháo tự động & có sẵn & Damage 10/viên, bắn 5 viên/lần & Đúng 1 khẩu, không bỏ, không mua thêm \\
+Thùng đạn (\cmd{AMMO\_BOX}) & 100/thùng & 50 viên & Vào kho đạn của pháo tự động \\
+Pháo laze (\cmd{LASER}) & 1000/khẩu & Damage 100/phát & Tối đa 3 khẩu: tàu có 4 chỗ lắp pháo đánh số 0--3, chỗ 0 là pháo tự động, chỗ 1--3 là laze lắp theo thứ tự mua. Mua về băng rỗng \\
+Bộ nguồn (\cmd{POWER\_PACK}) & 100/bộ & 10 phát & Vào kho chung của các khẩu laze \\
+Tên lửa (\cmd{MISSILE}) & 2000/quả & Damage 800 & Dùng 1 lần, không chiếm chỗ lắp pháo, mang tối đa 4 quả \\
+Giáp cơ bản \newline (\cmd{ARMOR\_BASIC}) & 1000 & Amor 500 & Tối đa 2 lớp, cộng dồn; mỗi lần mua 1 lớp \\
+Giáp tăng cường \newline (\cmd{ARMOR\_ADVANCED}) & 2000 & Amor 1500 & Tối đa 2 lớp, cộng dồn; mỗi lần mua 1 lớp \\
+Sửa tàu (lệnh \cmd{REPAIR}) & 1/HP & -- & Tối đa 1000 HP; tàu đã chết không sửa được \\
 \bottomrule
 \end{tabularx}
 \caption{Bảng trang bị}
@@ -120,18 +122,17 @@ Sửa tàu & 1/HP & -- & Tối đa 1000 HP; tàu đã chết không sửa đư�
   \item \textbf{Đạn:} \emph{băng} là số đạn đang lắp trong một khẩu, \emph{kho} là số thùng đạn/bộ nguồn dự trữ. Mỗi khẩu có băng riêng; kho dùng chung cho cùng loại pháo. Reload làm được bất cứ lúc nào, mỗi lần lấy 1 thùng hoặc 1 bộ, số đạn còn trong băng cũ bị bỏ. Băng hết thì tự reload nếu kho còn.
   \item \textbf{Giáp:} lớp mua sau nằm ngoài nên bị trừ trước. Nếu đã có 2 lớp nhưng có lớp bị hư, mua giáp mới sẽ thay lớp còn ít Amor hơn. Nếu cả 2 lớp vẫn đầy thì không mua được (\cmd{7005}). Lớp về 0 Amor thì bị gỡ.
   \item \textbf{Sát thương:} mỗi điểm Damage trừ 1 Amor, bắt đầu từ lớp ngoài; phần dư trừ vào HP. HP về 0 thì tàu bị hạ, không hồi sinh.
-  \item \textbf{Tấn công:} chọn 1 mục tiêu, sau đó chọn phần pháo (chỉ 1 loại: tự động hoặc laze, chọn các khẩu bắn theo số chỗ lắp), phần tên lửa (chọn số quả), hoặc cả hai. Không được trộn 2 loại pháo.
+  \item \textbf{Tấn công:} chọn 1 mục tiêu, sau đó chọn phần pháo (chỉ 1 loại: tự động hoặc laze, chọn các khẩu bắn theo số chỗ lắp), phần tên lửa (chọn số quả), hoặc cả hai. Không được trộn 2 loại pháo. Mỗi lần tấn công, pháo tự động bắn 5 viên trong băng (50 damage), mỗi khẩu laze bắn 1 phát (100 damage).
+  \item \textbf{Mua bán:} mua theo kiểu tất cả hoặc không: thiếu coin hoặc thiếu chỗ cho toàn bộ \cmd{qty} thì từ chối cả lệnh. Đồ đã mua không bán lại được.
+  \item \textbf{Coin:} người nhận lượt được cộng 300 coin khi lượt bắt đầu. Người hạ một tàu đối phương được cộng thêm 1000 coin. Coin tính riêng từng người, chỉ đồng đội thấy.
 \end{itemize}
 
-\subsection{Lượt và rương kho báu}
+\subsection{Lượt}
 \begin{itemize}
   \item Thứ tự lượt A0 $\rightarrow$ B0 $\rightarrow$ A1 $\rightarrow$ B1 $\rightarrow$ A2 $\rightarrow$ B2 (A là đội gửi thách đấu, B là đội chấp nhận, số là slot), bỏ qua slot trống và tàu đã chết. Người đang tới lượt được mua đồ, sửa tàu và tấn công. Tấn công thành công thì chuyển lượt. Người chơi được nạp đạn cả trong và ngoài lượt.
   \item Hết giờ lượt hoặc mất kết nối thì bị bỏ qua lượt.
-  \item Trước khi đồng hồ lượt bắn bắt đầu, server bốc một lần với xác suất thả rương 30\%. Khi thả, server chọn loại đồng với xác suất 60\% (100 coin), bạc 30\% (500 coin) hoặc vàng 10\% (2000 coin). Nếu không có rương, server bắt đầu lượt bắn ngay.
-  \item Server cấp ID tăng dần cho mỗi rương và gửi cùng một câu hỏi trắc nghiệm tới cả hai đội. Mọi người chơi đang kết nối có tàu còn sống đều được trả lời, kể cả ngoài lượt bắn. Server ghi nhận một lựa chọn hợp lệ trên mỗi tài khoản cho mỗi rương. Trả lời sai chỉ hết quyền trả lời rương đó của người gửi.
-  \item Rương nhận câu trả lời trong 30 giây kể từ lúc thả. Trong thời gian này, server khóa các lệnh mua đồ, sửa tàu, nạp đạn và tấn công của trận đó. Vòng lặp server vẫn nhận câu trả lời và phục vụ các kết nối khác.
-  \item Khi có câu trả lời đúng đầu tiên trước hạn, server cộng toàn bộ coin cho người trả lời và đóng rương ngay. Rương cũng đóng khi hết hạn. Server gửi \cmd{CHEST\_RESULT}, sau đó bắt đầu lượt bắn 30 giây và phát \cmd{TURN\_START} cho cả hai đội. Nếu người đã được xếp lượt đang mất kết nối, người tiếp theo còn kết nối và còn sống nhận lượt bắn này. Khi trận kết thúc, server hủy rương còn mở.
-  \item Đội bị hạ hết tàu thì thua. Cả đội offline liên tục 120 giây thì thua do bỏ cuộc.
+  \item Khi bắt đầu lượt, server cộng 300 coin cho người nhận lượt, bắt đầu đồng hồ 30 giây và gửi \cmd{TURN\_START} cho cả hai đội. Nếu không còn tàu sống nào đang kết nối, server chờ đến khi có người kết nối lại.
+  \item Đội bị hạ hết tàu thì thua. Đội không còn tàu sống nào đang kết nối liên tục 120 giây thì thua do bỏ cuộc.
 \end{itemize}
 
 % =====================================================================
@@ -185,7 +186,6 @@ Event \newline (S$\rightarrow$C) & \cmd{type}, \cmd{evt}, \cmd{data} & Server t�
 \cmd{5002} & \cmd{TEAM\_NAME\_TAKEN} & Tên đội đã tồn tại \\
 \cmd{5004} & \cmd{ALREADY\_IN\_TEAM} & Đã ở trong đội \\
 \cmd{5006} & \cmd{TEAM\_UNAVAILABLE} & Đội không khả dụng \\
-\cmd{5007} & \cmd{USER\_NOT\_FOUND} & Không tìm thấy người chơi \\
 \cmd{5008} & \cmd{NOT\_A\_MEMBER} & Không phải thành viên của đội \\
 \cmd{5009} & \cmd{REQUEST\_NOT\_FOUND} & Không tìm thấy yêu cầu \\
 \cmd{5010} & \cmd{ALREADY\_PENDING} & Yêu cầu đang chờ xử lý \\
@@ -202,8 +202,6 @@ Event \newline (S$\rightarrow$C) & \cmd{type}, \cmd{evt}, \cmd{data} & Server t�
 \cmd{7007} & \cmd{INVALID\_ATTACK} & Tấn công không hợp lệ \\
 \cmd{7009} & \cmd{NO\_RESERVE} & Hết đạn dự trữ \\
 \cmd{7010} & \cmd{HP\_FULL} & HP đã đầy \\
-\cmd{7011} & \cmd{INVALID\_CHEST} & Rương không hợp lệ \\
-\cmd{7012} & \cmd{CHEST\_ACTIVE} & Đang có rương chờ trả lời \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Server (9xxx)}} \\
 \cmd{9001} & \cmd{INTERNAL\_ERROR} & Lỗi nội bộ server \\
@@ -276,11 +274,6 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"teams":~[\{"team\_id":~5, "name":~"Rong~Bay", "captain":~\{"user\_id":~1, "username":~"son"\}, "size":~2, "state":~"IDLE"\}]\}\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập \\
 \midrule
 
-\normalfont Thành viên đội \newline \cmd{TEAM\_MEMBERS} &
-\{"cmd":~"TEAM\_\allowbreak{}MEMBERS", "team\_id":~5\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"members":~[\{"slot":~0, "user\_id":~1, "username":~"son", "is\_captain":~true, "online":~true\}]\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{5001} không có đội này \\
-\midrule
-
 \normalfont Xin vào đội \newline \cmd{TEAM\_JOIN\_REQUEST} &
 \{"cmd":~"TEAM\_\allowbreak{}JOIN\_\allowbreak{}REQUEST", "team\_id":~5\} &
 \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{5004} đã ở trong một đội\newline \cmd{5001} không có đội này\newline \cmd{5006} đội không available\newline \cmd{5010} đã xin vào đội này rồi \\
@@ -294,31 +287,6 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 \normalfont Duyệt xin vào \newline \cmd{TEAM\_JOIN\_REPLY} &
 \{"cmd":~"TEAM\_\allowbreak{}JOIN\_\allowbreak{}REPLY", "user\_id":~3, "accept":~true\} &
 \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{user\_id}, \cmd{accept}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{5009} không có lời xin vào của người này (chưa gửi hoặc đã bị hủy)\newline \cmd{5006} đội không available \\
-\midrule
-
-\normalfont Danh sách người chơi \newline \cmd{PLAYER\_LIST} &
-\{"cmd":~"PLAYER\_\allowbreak{}LIST"\} &
-\textit{Người đang online và chưa có đội:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"players":~[\{"user\_id":~2, "username":~"lan"\}]\}\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập \\
-\midrule
-
-\normalfont Mời vào đội \newline \cmd{TEAM\_INVITE} &
-\{"cmd":~"TEAM\_\allowbreak{}INVITE", "user\_id":~2\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{user\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{5007} tài khoản không tồn tại hoặc vừa offline\newline \cmd{5004} người này đang trong đội khác\newline \cmd{5006} đội không available\newline \cmd{5010} đã mời người này rồi \\
-\midrule
-
-\normalfont Danh sách lời mời \newline \cmd{TEAM\_INVITE\_LIST} &
-\{"cmd":~"TEAM\_\allowbreak{}INVITE\_\allowbreak{}LIST"\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"invites":~[\{"team\_id":~5, "team\_name":~"Rong~Bay", "from":~\{"user\_id":~1, "username":~"son"\}\}]\}\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập \\
-\midrule
-
-\normalfont Trả lời lời mời \newline \cmd{TEAM\_INVITE\_REPLY} &
-\{"cmd":~"TEAM\_\allowbreak{}INVITE\_\allowbreak{}REPLY", "team\_id":~5, "accept":~true\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}, \cmd{accept}\newline \cmd{3001} chưa đăng nhập\newline \cmd{5009} không có lời mời từ đội này\newline \cmd{5004} đã ở trong một đội\newline \cmd{5006} đội không available \\
-\midrule
-
-\normalfont Rời đội \newline \cmd{TEAM\_LEAVE} &
-\{"cmd":~"TEAM\_\allowbreak{}LEAVE"\} &
-\textit{Thành công; nếu chưa có đội thì không thay đổi gì:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{5006} đội không available \\
 \midrule
 
 \normalfont Xóa thành viên \newline \cmd{TEAM\_KICK} &
@@ -358,38 +326,31 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Mua vật phẩm \newline \cmd{BUY} &
 \{"cmd":~"BUY", "item":~"LASER", "qty":~1\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{item}, \cmd{qty}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7004} không đủ coin cho toàn bộ \cmd{qty}\newline \cmd{7005} đã đủ 3 laze, 4 tên lửa, hoặc 2 lớp giáp còn đầy \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{item}, \cmd{qty}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7004} không đủ coin cho toàn bộ \cmd{qty}\newline \cmd{7005} đã đủ 3 laze, 4 tên lửa, hoặc 2 lớp giáp còn đầy \\
 \midrule
 
 \normalfont Sửa tàu \newline \cmd{REPAIR} &
 \{"cmd":~"REPAIR", "hp":~150\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{hp}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7004} không đủ coin\newline \cmd{7010} HP đã đầy \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{hp}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7004} không đủ coin\newline \cmd{7010} HP đã đầy \\
 \midrule
 
 \normalfont Nạp đạn \newline \cmd{RELOAD} &
 \{"cmd":~"RELOAD", "index":~1\} &
-\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu \cmd{index}, ngoài 0--3, hoặc chỗ chưa lắp pháo\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
-\midrule
-
-\normalfont Trả lời để mở rương \newline \cmd{CHEST\_ANSWER} &
-\{"cmd":~"CHEST\_\allowbreak{}ANSWER", "chest\_id":~7, "choice":~"B"\} &
-\textit{Phản hồi riêng cho người trả lời, \cmd{correct} là \cmd{true} nếu mở được rương và \cmd{false} nếu trả lời sai.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"correct":~true\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai \cmd{chest\_id}, \cmd{choice} phải là A, B, C hoặc D\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7011} không thể trả lời rương này: rương đã đóng, ID không khớp, đã trả lời rồi, hoặc tàu đã bị hạ \\
+\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu \cmd{index}, ngoài 0--3, hoặc chỗ chưa lắp pháo\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
 \midrule
 
 \normalfont Tấn công \newline \cmd{ATTACK} &
 \{"cmd":~"ATTACK", "target":~4, "indexes":~[1, 2], "missiles":~1\} &
-\textit{Thành công, lượt kết thúc:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7012} trận đang chờ trả lời rương\newline \cmd{7007} tấn công không hợp lệ \\
+\textit{Thành công, lượt kết thúc:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7007} tấn công không hợp lệ \\
 \bottomrule
 \caption{Request và response message của toàn bộ lệnh}\label{tab:commands-detail}
 \end{longtable}
 
 \subsection{Chi tiết event}
 
-Mọi chỗ nhắc tới một người chơi (\cmd{player}, \cmd{attacker}, \cmd{target}, \cmd{from}, \cmd{by}, \cmd{captain}) đều gửi \cmd{\{"user\_id","username"\}}: \cmd{user\_id} để định danh và gửi lại trong request, \cmd{username} để hiển thị.
+Mọi chỗ nhắc tới một người chơi (\cmd{player}, \cmd{attacker}, \cmd{target}, \cmd{by}, \cmd{captain}) đều gửi \cmd{\{"user\_id","username"\}}: \cmd{user\_id} để định danh và gửi lại trong request, \cmd{username} để hiển thị.
 
-\cmd{state} là snapshot trận mới nhất, gửi kèm mọi event trong trận. Mỗi người nhận một bản riêng, gồm \cmd{match\_id}, \cmd{turn} (người được xếp lượt và \cmd{deadline\_ms}), \cmd{chest} và \cmd{teams}. Trong lúc chờ trả lời rương, \cmd{turn.deadline\_ms} là \cmd{null}.
-
-Khi có rương đang nhận câu trả lời, \cmd{chest} chứa \cmd{chest\_id}, \cmd{tier}, \cmd{question}, \cmd{choices}, \cmd{deadline\_ms} và \cmd{can\_answer}. Ba giá trị của \cmd{tier} là \cmd{BRONZE}, \cmd{SILVER} và \cmd{GOLD}. Cờ \cmd{can\_answer} cho biết người nhận còn quyền trả lời. Khi trận không có rương đang nhận câu trả lời, \cmd{chest} là \cmd{null}. Server giữ đáp án trong dữ liệu nội bộ.
+\cmd{state} là snapshot trận mới nhất, gửi kèm mọi event trong trận. Mỗi người nhận một bản riêng, gồm \cmd{match\_id}, \cmd{turn} (người đang tới lượt và \cmd{deadline\_ms}) và \cmd{teams}. Khi không có ai nhận lượt được, \cmd{turn} là \cmd{null}.
 
 Mỗi đội trong \cmd{teams} có danh sách \cmd{ships}. Mỗi tàu có \cmd{user\_id}, \cmd{username}, \cmd{slot}, \cmd{online}, \cmd{alive}, \cmd{hp}, \cmd{armor}, \cmd{missiles} và mảng \cmd{guns} gồm 4 chỗ lắp pháo (chỗ 0 là pháo tự động, chỗ 1--3 là laze, chỗ trống là \cmd{null}). Tàu cùng đội có thêm \cmd{coin}, số đạn trong băng từng khẩu (\cmd{mag}), \cmd{ammo\_boxes} và \cmd{power\_packs}; tàu đối phương bị giấu các trường này. Trong bảng dưới, \cmd{\{...\}} và \cmd{[...]} là phần được lược bớt cho gọn.
 
@@ -413,14 +374,6 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 
 \normalfont Kết quả xin vào \newline \cmd{JOIN\_RESULT} &
 \{"type":~"evt", "evt":~"JOIN\_\allowbreak{}RESULT", "data":~\{"team\_id":~5, "accepted":~true\}\} \\
-\midrule
-
-\normalfont Nhận lời mời \newline \cmd{INVITE} &
-\{"type":~"evt", "evt":~"INVITE", "data":~\{"team\_id":~5, "team\_name":~"Rong~Bay", "from":~\{"user\_id":~1, "username":~"son"\}\}\} \\
-\midrule
-
-\normalfont Kết quả lời mời \newline \cmd{INVITE\_RESULT} &
-\{"type":~"evt", "evt":~"INVITE\_\allowbreak{}RESULT", "data":~\{"user\_id":~2, "username":~"lan", "accepted":~true\}\} \\
 \midrule
 
 \normalfont Cập nhật đội \newline \cmd{TEAM\_UPDATE} &
@@ -457,18 +410,8 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 \midrule
 
 \normalfont Bắt đầu lượt \newline \cmd{TURN\_START} &
-\textit{Bắt đầu tính 30 giây cho lượt bắn. Nếu đầu lượt có rương, gửi sự kiện này sau \cmd{CHEST\_RESULT}.}\newline
+\textit{Gửi sau khi cộng 300 coin cho người nhận lượt; bắt đầu tính 30 giây.}\newline
 \{"type":~"evt", "evt":~"TURN\_\allowbreak{}START", "data":~\{"player":~\{"user\_id":~1, "username":~"son"\}, "deadline\_ms":~1763430146000, "state":~\{...\}\}\} \\
-\midrule
-
-\normalfont Thả rương \newline \cmd{CHEST\_DROP} &
-\textit{Gửi tới cả hai đội trước khi bắt đầu lượt bắn. Câu hỏi và các lựa chọn nằm trong \cmd{state.chest}.}\newline
-\{"type":~"evt", "evt":~"CHEST\_\allowbreak{}DROP", "data":~\{"state":~\{"chest":~\{"chest\_id":~7, "tier":~"SILVER", "question":~"2+2=?", "choices":~["3", "4", "5", "6"], "deadline\_ms":~1763430150000, "can\_answer":~true\}, ...\}\}\} \\
-\midrule
-
-\normalfont Kết quả rương \newline \cmd{CHEST\_RESULT} &
-\textit{Gửi tới cả hai đội khi có người mở rương hoặc khi hết hạn. Khi hết hạn, \cmd{winner} là \cmd{null} và \cmd{coin} bằng 0.}\newline
-\{"type":~"evt", "evt":~"CHEST\_\allowbreak{}RESULT", "data":~\{"chest\_id":~7, "winner":~\{"user\_id":~1, "username":~"son"\}, "coin":~500, "state":~\{"chest":~null, ...\}\}\} \\
 \midrule
 
 \normalfont Cập nhật trận \newline \cmd{MATCH\_UPDATE} \newline \cmd{action}=\cmd{PURCHASE} &
@@ -544,7 +487,7 @@ Dữ liệu nhận được nằm trong buffer nhận của kết nối cho tớ
   \coordinate (bot) at ($(lis.south)+(0,-11mm)$);
   \foreach \n in {lis,in,out,err,res} \draw[thick] (\n.south) -- (\n.south |- bot);
   \draw[thick] (bot -| lis.south) -- (bot -| res.south);
-  \node[box, below=6mm of bot -| each, font=\small\bfseries] (timer) {Xử lý các mốc đã hết giờ\\[-1pt]\normalfont\footnotesize(lượt, rương, bỏ cuộc)};
+  \node[box, below=6mm of bot -| each, font=\small\bfseries] (timer) {Xử lý các mốc đã hết giờ\\[-1pt]\normalfont\footnotesize(lượt, bỏ cuộc)};
   \draw[arr] (bot -| timer.north) -- (timer.north);
   \draw[arr] (timer.west) -- ++(-7.4cm,0) |- (wait.west);
   \draw[arr] (wait) -- (each);
@@ -553,15 +496,15 @@ Dữ liệu nhận được nằm trong buffer nhận của kết nối cho tớ
 \end{figure}
 
 \subsection{Lưu trữ bằng file}
-Khi khởi động, server nạp tài khoản từ \cmd{data/accounts.txt} và câu hỏi soạn sẵn từ \cmd{data/questions.txt} vào RAM. Mỗi dòng của file tài khoản có các trường sau, phân cách bằng dấu \texttt{\textbar}. Hash và salt được ghi ở dạng hex.
+Khi khởi động, server nạp tài khoản từ \cmd{data/accounts.txt} vào RAM. Mỗi dòng của file tài khoản có các trường sau, phân cách bằng dấu \texttt{\textbar}. Hash và salt được ghi ở dạng hex.
 \begin{lstlisting}
 user_id|username|password_hash|salt
 \end{lstlisting}
-Server tra tài khoản trong RAM khi đăng nhập. Phiên đăng nhập, đội, lời mời, lời thách đấu và trận đấu tồn tại trong RAM trong thời gian server chạy. Khi thả rương, server chọn câu hỏi từ danh sách đã nạp.
+Server tra tài khoản trong RAM khi đăng nhập. Phiên đăng nhập, đội, lời xin vào, lời thách đấu và trận đấu tồn tại trong RAM trong thời gian server chạy.
 
 Khi đăng ký hoặc đổi mật khẩu, server xử lý lần lượt từng thay đổi tài khoản. Luồng chính tạo bản danh sách đã cập nhật từ dữ liệu hiện có trong RAM. Luồng ghi file lưu bản này vào file tạm cùng thư mục, rồi dùng \cmd{rename()} để thay file tài khoản sau khi ghi và đóng file tạm thành công. Khi nhận kết quả thành công, luồng chính cập nhật danh sách trong RAM và trả \cmd{1000}. Nếu lưu thất bại, server giữ dữ liệu cũ và trả \cmd{9001}. Luồng chính xử lý thay đổi tài khoản tiếp theo sau khi xử lý kết quả của lần ghi trước.
 
-Luồng ghi file nối các bản ghi hoạt động vào \cmd{logs/server.log}. Mỗi bản ghi có thời điểm, thao tác và kết quả. Khi thả hoặc đóng rương, log ghi ID rương, người nhận và số coin nếu có. Các trường mật khẩu được che trước khi ghi log.
+Luồng ghi file nối các bản ghi hoạt động vào \cmd{logs/server.log}. Mỗi bản ghi có thời điểm, thao tác và kết quả. Khi trận kết thúc, log ghi ID trận, đội thắng và lý do. Các trường mật khẩu được che trước khi ghi log.
 
 \subsection{Phiên đăng nhập}
 Mỗi kết nối lưu buffer nhận, buffer gửi và tài khoản đang đăng nhập. Mới kết nối thì chưa đăng nhập, chỉ dùng được \cmd{REGISTER} và \cmd{LOGIN}. \cmd{LOGIN} thành công gắn tài khoản vào kết nối, gọi là một \emph{phiên}; \cmd{LOGOUT} hủy phiên nhưng giữ kết nối.
@@ -570,38 +513,38 @@ Mỗi kết nối chỉ đăng nhập 1 tài khoản (\cmd{LOGIN} lần nữa nh
 
 Mỗi kết nối chỉ có 1 request đang chờ response, và response luôn được gửi trước các event do chính request đó tạo ra. Client phân biệt hai loại bằng trường \cmd{type}: \cmd{res} là response của request đang chờ, \cmd{evt} là event.
 
-Khi thao tác của một người ảnh hưởng tới người khác, server gửi event cho những người liên quan đang online, dù họ không gửi request nào. Hình~\ref{fig:push} lấy ví dụ đội trưởng mời một người vào đội.
+Khi thao tác của một người ảnh hưởng tới người khác, server gửi event cho những người liên quan đang online, dù họ không gửi request nào. Hình~\ref{fig:push} lấy ví dụ một người xin vào đội.
 
-% ---------- Hình 2: server gửi event khi mời vào đội ----------
+% ---------- Hình 2: server gửi event khi xin vào đội ----------
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\footnotesize,
   arr/.style={-{Stealth[length=2mm]}, thick},
   res/.style={-{Stealth[length=2mm]}, thick, dashed},
   lbl/.style={above, inner sep=1.5pt, fill=white}]
   \def\xa{0} \def\xs{6.0} \def\xb{12.0}
-  \foreach \x/\t in {\xa/Client A (đội trưởng),\xs/Server,\xb/Client B (lan)}
+  \foreach \x/\t in {\xa/Client A (huy),\xs/Server,\xb/Client B (đội trưởng)}
     \node[font=\small\bfseries] at (\x,0) {\t};
   \foreach \x in {\xa,\xs,\xb} \draw[gray] (\x,-0.3) -- (\x,-10.4);
-  \draw[arr] (\xa,-0.9) -- node[lbl] {\texttt{TEAM\_INVITE} \{user\_id: 2\}} (\xs,-0.9);
+  \draw[arr] (\xa,-0.9) -- node[lbl] {\texttt{TEAM\_JOIN\_REQUEST} \{team\_id: 5\}} (\xs,-0.9);
   % alt
   \draw[thick] (-2.1,-1.4) rectangle (12.9,-10.1);
   \node[draw, thick, fill=white, anchor=north west, font=\small\bfseries, inner sep=2pt] at (-2.1,-1.4) {alt};
-  \node[anchor=north west, font=\small\bfseries] at (-2.05,-1.95) {[B online]};
-  \node[fill=white, draw, align=center, inner sep=2pt] at (\xs,-2.3) {kiểm tra quyền, đội chưa đủ, B chưa có đội;\\lưu lời mời trong RAM};
+  \node[anchor=north west, font=\small\bfseries] at (-2.05,-1.95) {[đội còn chỗ]};
+  \node[fill=white, draw, align=center, inner sep=2pt] at (\xs,-2.3) {kiểm tra A chưa có đội, đội chưa đủ và đang rảnh;\\lưu lời xin vào trong RAM};
   \draw[res] (\xs,-3.2) -- node[lbl] {response \texttt{1000 OK}} (\xa,-3.2);
-  \draw[arr] (\xs,-3.9) -- node[lbl] {event \texttt{INVITE} \{team\_id, team\_name, from\}} (\xb,-3.9);
+  \draw[arr] (\xs,-3.9) -- node[lbl] {event \texttt{JOIN\_REQUEST} \{user\_id, username\}} (\xb,-3.9);
   \node[font=\scriptsize\itshape, align=center] at (9.0,-4.5) {B nhận ngay, dù không gửi request nào};
-  \draw[arr] (\xb,-5.2) -- node[lbl] {\texttt{TEAM\_INVITE\_REPLY} \{accept: true\}} (\xs,-5.2);
+  \draw[arr] (\xb,-5.2) -- node[lbl] {\texttt{TEAM\_JOIN\_REPLY} \{user\_id: 3, accept: true\}} (\xs,-5.2);
   \draw[res] (\xs,-5.9) -- node[lbl] {response \texttt{1000 OK}} (\xb,-5.9);
-  \draw[arr] (\xs,-6.6) -- node[lbl] {event \texttt{INVITE\_RESULT} \{accepted: true\}} (\xa,-6.6);
+  \draw[arr] (\xs,-6.6) -- node[lbl] {event \texttt{JOIN\_RESULT} \{team\_id, accepted: true\}} (\xa,-6.6);
   \draw[arr] (\xs,-7.3) -- node[lbl] {event \texttt{TEAM\_UPDATE}} (\xa,-7.3);
   \draw[arr] (\xs,-7.3) -- node[lbl] {event \texttt{TEAM\_UPDATE}} (\xb,-7.3);
   \draw[thick, dashed] (-2.1,-7.9) -- (12.9,-7.9);
-  \node[anchor=north west, font=\small\bfseries] at (-2.05,-7.95) {[B vừa offline]};
-  \node[fill=white, draw, align=center, inner sep=2pt] at (\xs,-8.75) {không lưu lời mời};
-  \draw[res] (\xs,-9.55) -- node[lbl] {response \texttt{5007} (không tìm thấy người chơi online)} (\xa,-9.55);
+  \node[anchor=north west, font=\small\bfseries] at (-2.05,-7.95) {[đội đầy/trong trận]};
+  \node[fill=white, draw, align=center, inner sep=2pt] at (\xs,-8.75) {không lưu lời xin vào};
+  \draw[res] (\xs,-9.55) -- node[lbl] {response \texttt{5006} (đội không khả dụng)} (\xa,-9.55);
 \end{tikzpicture}
-\caption{Server gửi event cho người liên quan: ví dụ mời vào đội}\label{fig:push}
+\caption{Server gửi event cho người liên quan: ví dụ xin vào đội}\label{fig:push}
 \end{figure}
 
 \subsection{Vòng đời của một kết nối}
@@ -629,12 +572,12 @@ Server phát hiện kết nối đã đóng hoặc lỗi qua kết quả của \
 
 Phiên kết thúc khi client đăng xuất hoặc đóng kết nối, mất mạng, gửi message quá dài, nhận quá chậm làm buffer gửi vượt 256 KB, bị thay phiên hoặc server tắt. Hai trường hợp cuối, client nhận \cmd{FORCE\_LOGOUT} (\cmd{REPLACED} hoặc \cmd{SHUTDOWN}) trước khi kết nối bị đóng và không tự kết nối lại; các trường hợp mất kết nối khác thì client tự kết nối lại và gửi lại \cmd{LOGIN}.
 
-Sau khi hủy phiên, server hủy các lời mời và lời xin vào của người chơi. Nếu đội đang rảnh, người chơi tự rời đội và server hủy các lời thách đấu liên quan vì thành viên đã thay đổi. Nếu đang trong trận, server giữ tàu ở trạng thái offline (\cmd{MATCH\_UPDATE} với \cmd{action} là \cmd{DISCONNECTED}) và bỏ qua lượt của người đó. Cả đội offline liên tục 120 giây thì đội đó thua.
+Sau khi hủy phiên, server hủy các lời xin vào của người chơi. Nếu đội đang rảnh, người chơi tự rời đội và server hủy các lời thách đấu liên quan vì thành viên đã thay đổi. Nếu đang trong trận, server giữ tàu ở trạng thái offline (\cmd{MATCH\_UPDATE} với \cmd{action} là \cmd{DISCONNECTED}) và bỏ qua lượt của người đó. Đội không còn tàu sống nào đang kết nối liên tục 120 giây thì thua.
 
 % =====================================================================
 \section{Đề xuất rút gọn phạm vi}\label{sec:scope}
 
-Thiết kế ở các phần trên bao phủ đủ 23 chức năng (39 điểm). Nhóm đề xuất rút gọn phạm vi cài đặt còn 13 chức năng (22 điểm), vẫn giữ trọn luồng chơi: đăng ký $\rightarrow$ đăng nhập $\rightarrow$ lập đội $\rightarrow$ thách đấu $\rightarrow$ vào trận $\rightarrow$ tấn công $\rightarrow$ kết quả. Đề xuất này chờ giảng viên duyệt.
+Barem có 23 chức năng (39 điểm). Nhóm đề xuất cài đặt 17 chức năng (29 điểm), vẫn giữ trọn luồng chơi: đăng ký $\rightarrow$ đăng nhập $\rightarrow$ lập đội $\rightarrow$ thách đấu $\rightarrow$ vào trận $\rightarrow$ mua trang bị, tấn công $\rightarrow$ kết quả. Giao thức ở các phần trên chỉ gồm các chức năng này. Đề xuất này chờ giảng viên duyệt.
 
 \begin{table}[H]\centering\small
 \begin{tabularx}{\linewidth}{@{}P{0.12\linewidth} L r@{}}
@@ -647,15 +590,19 @@ Nền tảng & Xử lý truyền dòng & 1 \\
 Tài khoản & Đăng ký và quản lý tài khoản & 2 \\
  & Đăng nhập và quản lý phiên & 2 \\
 Đội & Tạo đội chơi & 1 \\
+ & Xóa đội chơi & 1 \\
  & Liệt kê danh sách đội chơi & 1 \\
  & Yêu cầu tham gia một đội và phê duyệt & 2 \\
- & Mời tham gia vào đội và phê duyệt & 2 \\
+ & Xóa thành viên khỏi đội & 1 \\
 Trận & Gửi/chấp nhận lời thách đấu & 2 \\
  & Bắt đầu cuộc chơi & 1 \\
+ & Mua giáp trang bị & 2 \\
+ & Mua vũ khí trang bị & 4 \\
+ & Sửa chữa tàu & 1 \\
  & Tấn công & 4 \\
  & Xác định kết quả cuộc chơi & 1 \\
 \midrule
- & \textbf{Tổng} & \textbf{22} \\
+ & \textbf{Tổng} & \textbf{29} \\
 \bottomrule
 \end{tabularx}
 \caption{Các chức năng giữ lại}\label{tab:scope-keep}
@@ -667,11 +614,11 @@ Trận & Gửi/chấp nhận lời thách đấu & 2 \\
 \textbf{Chức năng bỏ} & \textbf{Điểm} & \textbf{Lý do} \\
 \midrule
 Kiểm soát quyền truy cập & 2 & Vẫn chặn lệnh khi chưa đăng nhập hoặc không phải đội trưởng, nhưng không tính là chức năng riêng \\
-Xóa đội, liệt kê thành viên, rời đội, xóa thành viên & 4 & Không nằm trên luồng chơi chính \\
-Thả rương, mở rương kho báu & 4 & Rương chỉ để kiếm coin mua trang bị, mà cửa hàng cũng được đề xuất bỏ \\
-Mua giáp, mua vũ khí, sửa tàu & 7 & Bỏ toàn bộ cửa hàng \\
+Liệt kê thành viên, rời đội & 2 & Không nằm trên luồng chơi chính. \cmd{TEAM\_UPDATE} đã báo đội hình cho đội; thành viên rời đội bằng cách đăng xuất \\
+Mời tham gia vào đội và phê duyệt & 2 & Xin vào và duyệt đã đủ để lập đội \\
+Thả rương, mở rương kho báu & 4 & Coin đến từ mỗi lượt và từ việc hạ tàu đối phương thay cho rương \\
 \midrule
-\textbf{Tổng} & \textbf{17} & \\
+\textbf{Tổng} & \textbf{10} & \\
 \bottomrule
 \end{tabularx}
 \caption{Các chức năng đề xuất bỏ}\label{tab:scope-drop}
