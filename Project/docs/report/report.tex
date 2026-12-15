@@ -138,6 +138,13 @@ Sửa tàu (lệnh \cmd{REPAIR}) & 1/HP & -- & Tối đa 1000 HP; tàu đã ch�
 % =====================================================================
 \section{Giao thức}
 
+\subsection{Kết nối}
+\begin{itemize}
+  \item Server nghe TCP trên IPv4, mặc định ở mọi địa chỉ (\cmd{0.0.0.0}) cổng \cmd{5500}. Đổi bằng khóa \cmd{bind\_address}, \cmd{port} trong \cmd{server.conf} hoặc tham số \cmd{-p <port>} khi chạy \cmd{./server}.
+  \item Mỗi client mở 1 kết nối TCP và giữ nó suốt phiên chơi. Một kết nối đăng nhập tối đa 1 tài khoản. Server không đóng kết nối chỉ vì client không gửi gì.
+  \item Client gửi request rồi đọc dòng trả về. Server có thể gửi event bất kỳ lúc nào, kể cả khi client chưa gửi gì, nên client cần đọc socket liên tục.
+\end{itemize}
+
 \subsection{Đóng gói và cấu trúc message}
 Mỗi message là 1 object JSON UTF-8 trên 1 dòng, kết thúc bằng \cmd{\textbackslash r\textbackslash n}, tối đa 8192 byte. Có 3 loại message:
 
