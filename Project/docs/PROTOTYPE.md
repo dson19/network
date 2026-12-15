@@ -1,16 +1,25 @@
 # Phi đội không gian – các điểm cần làm rõ
 
-Căn cứ vào mục cuối của `report/report.tex` và lựa chọn của người yêu cầu, bản mẫu thực hiện 13 chức năng (22 điểm). Báo cáo vẫn ghi đề xuất đang chờ giảng viên duyệt. Các tài liệu thiết kế cũ có thêm chức năng ngoài phạm vi này.
+Bản mẫu thực hiện 17 chức năng (29 điểm) của `report/report.tex`. Luật chơi và giao thức lấy theo report. Bảng dưới ghi các chỗ report chưa nói rõ và quy ước đã chọn khi cài đặt. Các hằng số coin nằm trong `src/TCP_Server/ship.h`.
 
 | Điểm chưa rõ hoặc mâu thuẫn | Quy ước cho bản mẫu |
 | --- | --- |
-| Bỏ cửa hàng và rương khiến 50 viên × 10 chỉ gây 500 sát thương, không đủ hạ một tàu 1000 HP. | Mỗi lượt bắn một viên gây 100 sát thương. Mỗi tàu có 50 viên, tối đa cần 30 viên để hạ cả ba tàu địch. Giữ dạng ATTACK với target là user_id, indexes là [0], missiles bằng 0. |
-| Bỏ kiểm soát quyền như một đầu điểm riêng. | Vẫn kiểm tra phiên, đội trưởng, đội rảnh, lượt, mục tiêu và trạng thái sống trên server. |
-| Bỏ lệnh liệt kê thành viên, rời, xóa và đuổi. | TEAM_UPDATE vẫn báo đội hình cho chính đội đó. Đăng xuất ngoài trận để rời đội. Đăng nhập thay phiên giữ nguyên đội. |
-| Không quy định vòng đời yêu cầu khi đủ người hoặc bắt đầu trận. | Hủy các yêu cầu và lời mời của người đã vào đội, của đội đầy hoặc vào trận. Khi đổi đội trưởng, người mới xem danh sách còn chờ. Tên đội phân biệt hoa thường, dài 1–30 ký tự Unicode. |
-| Không nêu cách tính bỏ cuộc nếu chỉ tàu đã chết còn online. | Tính 120 giây từ khi hết tàu sống online của đội. Đội hết hạn trước thua, nếu trùng mốc thì đội gửi thua. Tàu offline vẫn là mục tiêu. Khi không ai có thể bắn, chờ kết nối lại hoặc bỏ cuộc. |
-| Ví dụ state không đầy đủ. | turn.player là người đang bắn, deadline_ms là thời điểm Unix theo mili giây. turn bằng null khi chưa có lượt. chest luôn null. Chỉ đồng đội thấy mag. turns đếm các lượt đã bắt đầu, kể cả lượt bị bỏ qua. |
-| Danh sách không có phân trang dù giới hạn 8192 byte. | Giữ giới hạn và trả 9001 nếu toàn bộ phản hồi quá lớn. Bản mẫu dành cho nhóm nhỏ. |
+| Kiểm soát quyền không phải một đầu điểm riêng. | Server vẫn kiểm tra phiên, đội trưởng, đội rảnh, lượt, mục tiêu và trạng thái sống ở từng lệnh. |
+| Không có lệnh rời đội. | Đăng xuất hoặc mất kết nối ngoài trận để rời đội. Đăng nhập thay phiên giữ nguyên đội. Mất kết nối trong trận thì vẫn ở trong đội tới hết trận. |
+| Thứ tự kiểm tra của `TEAM_KICK`. | `2000`, `4002`, `5006`, rồi `5008`. Xóa chính mình hoặc người ngoài đội là `5008`. Người bị xóa nhận `KICKED`, đội nhận `TEAM_UPDATE`, các thách đấu của đội bị hủy. Slot của người còn lại giữ nguyên. |
+| Ai nhận `TEAM_DELETED`. | Các thành viên trừ đội trưởng, vì đội trưởng đã có response. Thách đấu và đơn xin vào đội bị hủy. |
+| Vòng đời đơn xin vào. | Hủy đơn của người đã vào đội, của đội đầy hoặc vào trận, của người đăng xuất và của đội bị xóa. Khi đổi đội trưởng, người mới xem danh sách còn chờ. Tên đội phân biệt hoa thường, dài 1–30 ký tự Unicode. |
+| `qty` của `BUY` không hợp lệ. | `qty` nhỏ hơn 1 hoặc không phải số nguyên là `2000`. Giáp với `qty` khác 1 cũng là `2000`. Tổng tiền tính bằng 64 bit nên `qty` rất lớn chỉ cho `7004`. |
+| Thứ tự `7005` và `7004`. | Kiểm tra giới hạn (`7005`) trước, rồi mới kiểm tra coin (`7004`). Mua theo kiểu tất cả hoặc không. |
+| Giáp "đầy" và thay giáp. | Lớp đầy khi `amor` bằng mức tối đa của loại đó (500 hoặc 1500). Khi đã có 2 lớp mà một lớp bị hư, bỏ lớp còn ít Amor hơn (bằng nhau thì bỏ lớp trong), lớp mới nằm ngoài cùng. `armor` trong `state` liệt kê lớp ngoài trước, mỗi lớp là `{"type":"BASIC"\|"ADVANCED","amor":n}`. |
+| `REPAIR` xin nhiều hơn phần thiếu. | Chỉ hồi tới 1000 HP và trừ coin cho phần thực sự hồi. Không đủ coin cho phần đó thì `7004`, không sửa một phần. `hp` nhỏ hơn 1 là `2000`. Trường `hp` của event là số HP đã hồi. |
+| `RELOAD`. | Chỗ chưa lắp pháo hoặc ngoài 0–3 là `2000`. Mỗi lần nạp lấy 1 thùng (50 viên) hoặc 1 bộ nguồn (10 phát), băng cũ bị bỏ dù chưa hết. |
+| `ATTACK` thiếu `indexes` hoặc `missiles`. | Cả hai không bắt buộc (mặc định `[]` và `0`) nhưng phải chọn ít nhất một phần, nếu không là `7007`. Sai kiểu là `2000`. Thứ tự: `2000`, `7002`, `7007`. |
+| Khẩu được chọn hết đạn. | Nếu kho còn thì tự nạp rồi bắn. Kho cũng hết là `7007`. Sau khi bắn mà băng về 0 thì tự nạp nếu kho còn. |
+| Thứ tự trừ sát thương và `damage_dealt`. | Gộp tổng sát thương một lần bắn, trừ lớp giáp ngoài trước, lớp về 0 thì gỡ, phần dư trừ HP. `damage_dealt` trong `MATCH_END` là phần sát thương thực sự gây ra (`armor_lost` cộng `hp_lost`). Trường `damage` của event là sát thương danh nghĩa của lần bắn. |
+| Đội không còn tàu sống online. | Tính 120 giây từ khi hết tàu sống online của đội. Đội hết hạn trước thua, nếu trùng mốc thì đội gửi thua. Tàu offline vẫn là mục tiêu. Khi không ai có thể bắn, chờ kết nối lại hoặc bỏ cuộc. |
+| Ví dụ `state` không đầy đủ. | `turn.player` là người đang bắn, `deadline_ms` là thời điểm Unix theo mili giây. `turn` bằng `null` khi chưa có lượt. `guns` có 4 phần tử: `{"type":"AUTO"\|"LASER"}` hoặc `null`. Chỉ đồng đội thấy `coin`, `mag`, `ammo_boxes`, `power_packs`. `turns` đếm các lượt đã bắt đầu, kể cả lượt bị bỏ qua. |
+| Danh sách không có phân trang dù giới hạn 8192 byte. | Giữ giới hạn và trả `9001` nếu toàn bộ phản hồi quá lớn. Bản mẫu dành cho nhóm nhỏ. |
 
 ## Phạm vi hàm
 
