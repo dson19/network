@@ -44,6 +44,7 @@ test-unit: $(BUILD)/test_linebuf
 
 test-integration: server
 	python3 -I tests/test_session.py ./server
+	python3 tests/test_team.py ./server
 	python3 tests/test_match.py ./server
 
 test: test-unit test-integration

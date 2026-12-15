@@ -19,7 +19,6 @@ typedef struct User {
     int           pending;                /* 1: tên đang được giữ chỗ cho REGISTER */
     struct Conn  *conn;                   /* phiên hiện tại, NULL = offline */
     struct Team  *team;
-    struct User  *online_next;
     struct User  *next;                   /* nối chuỗi trong bảng băm */
 } User;
 

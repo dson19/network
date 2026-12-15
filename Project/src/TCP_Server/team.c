@@ -7,7 +7,6 @@
 typedef struct Pending {
     User *user;
     Team *team;
-    int invite;
     struct Pending *next;
 } Pending;
 
@@ -17,7 +16,6 @@ typedef struct Challenge {
     struct Challenge *next;
 } Challenge;
 
-static User *online;
 static Team *teams;
 static Pending *pending;
 static Challenge *challenges;
@@ -111,38 +109,54 @@ static void join(User *u, Team *t)
     team_update(t);
 }
 
-/* Sau trận hoặc khi rời phiên ngoài trận, giữ nguyên số slot còn lại. */
-void team_cleanup(Team *t)
+/* Gỡ u khỏi đội t, giữ nguyên số slot của những người còn lại. */
+static void drop_member(Team *t, User *u)
+{
+    for (int i = 0; i < 3; i++)
+        if (t->members[i] == u) t->members[i] = NULL;
+    u->team = NULL;
+    t->size--;
+}
+
+static void free_team(Team *t)
+{
+    clear_pending(NULL, t);
+    Team **link = &teams;
+    while (*link != t) link = &(*link)->next;
+    *link = t->next;
+    free(t);
+}
+
+/*
+ * Sau khi có người rời đội (đăng xuất, bị xóa, hết trận): hủy thách đấu vì thành viên đổi,
+ * chọn đội trưởng mới là người có slot nhỏ nhất nếu cần, xóa đội rỗng, báo đội hình.
+ */
+static void settle(Team *t)
 {
     cancel_all(t);
     User *first = NULL;
+    for (int i = 0; i < 3 && !first; i++) first = t->members[i];
+    if (!first) {
+        free_team(t);
+        return;
+    }
+    if (t->captain->team != t) t->captain = first;
+    team_update(t);
+}
+
+/* Sau trận hoặc khi rời phiên ngoài trận: người offline rời đội. */
+void team_cleanup(Team *t)
+{
     for (int i = 0; i < 3; i++) {
         User *u = t->members[i];
-        if (!u) continue;
-        if (!u->conn) {
-            u->team = NULL;
-            t->members[i] = NULL;
-            t->size--;
-        } else if (!first) first = u;
+        if (u && !u->conn) drop_member(t, u);
     }
-    if (first) {
-        if (!t->captain->conn) t->captain = first;
-        team_update(t);
-    } else {
-        clear_pending(NULL, t);
-        Team **link = &teams;
-        while (*link != t) link = &(*link)->next;
-        *link = t->next;
-        free(t);
-    }
+    settle(t);
 }
 
 void team_online(User *u, int replaced)
 {
-    if (!replaced) {
-        u->online_next = online;
-        online = u;
-    }
+    (void)replaced;
     if (!u->team) return;
     if (u->team->match) match_presence(u, replaced);
     else team_update(u->team);
@@ -150,9 +164,6 @@ void team_online(User *u, int replaced)
 
 void team_offline(User *u)
 {
-    User **link = &online;
-    while (*link != u) link = &(*link)->online_next;
-    *link = u->online_next;
     clear_pending(u, NULL);
     if (!u->team) return;
     if (u->team->match) match_presence(u, 0);
@@ -188,13 +199,6 @@ static int create_team(Conn *c, const char *name)
     return 0;
 }
 
-static cJSON *invitation(Team *t)
-{
-    cJSON *o = team_info(t);
-    cJSON_AddItemToObject(o, "from", player(t->captain));
-    return o;
-}
-
 static int lists(Conn *c, const char *cmd)
 {
     User *u = c->user;
@@ -211,21 +215,13 @@ static int lists(Conn *c, const char *cmd)
             cJSON_AddStringToObject(o, "state", t->match ? "IN_MATCH" : "IDLE");
             cJSON_AddItemToArray(a, o);
         }
-    } else if (!strcmp(cmd, "PLAYER_LIST")) {
-        cJSON *a = cJSON_AddArrayToObject(data, "players");
-        for (User *v = online; v; v = v->online_next)
-            if (!v->team) cJSON_AddItemToArray(a, player(v));
-    } else if (!strcmp(cmd, "TEAM_INVITE_LIST")) {
-        cJSON *a = cJSON_AddArrayToObject(data, "invites");
-        for (Pending *p = pending; p; p = p->next)
-            if (p->invite && p->user == u) cJSON_AddItemToArray(a, invitation(p->team));
     } else if (!mine || mine->captain != u) {
         cJSON_Delete(data);
         return 4002;
     } else if (!strcmp(cmd, "TEAM_JOIN_LIST")) {
         cJSON *a = cJSON_AddArrayToObject(data, "requests");
         for (Pending *p = pending; p; p = p->next)
-            if (!p->invite && p->team == mine) cJSON_AddItemToArray(a, player(p->user));
+            if (p->team == mine) cJSON_AddItemToArray(a, player(p->user));
     } else {
         cJSON *in = cJSON_AddArrayToObject(data, "incoming");
         cJSON *out = cJSON_AddArrayToObject(data, "outgoing");
@@ -241,34 +237,73 @@ static int lists(Conn *c, const char *cmd)
     return 0;
 }
 
-static int membership(Conn *c, User *u, Team *t, int invite, int reply, int accept)
+static int join_request(Conn *c, Team *t)
 {
-    if (!u || !t) return reply ? 5009 : !u ? 5007 : 5001;
+    User *u = c->user;
+    if (!t) return 5001;
     if (u->team) return 5004;
     if (t->match || t->size == 3) return 5006;
+    for (Pending *p = pending; p; p = p->next)
+        if (p->user == u && p->team == t) return 5010;
+    Pending *p = malloc(sizeof *p);
+    if (!p) return 9001;
+    *p = (Pending){u, t, pending};
+    pending = p;
+    respond(c, RC_OK, NULL, NULL);
+    send_event(t->captain->conn, "JOIN_REQUEST", player(u));
+    return 0;
+}
+
+static int join_reply(Conn *c, Team *t, int user_id, int accept)
+{
     Pending **link = &pending;
-    while (*link && ((*link)->user != u || (*link)->team != t || (*link)->invite != invite))
+    while (*link && ((*link)->team != t || (*link)->user->id != user_id))
         link = &(*link)->next;
-    if (!reply) {
-        if (*link) return 5010;
-        Pending *p = malloc(sizeof *p);
-        if (!p) return 9001;
-        *p = (Pending){u, t, invite, pending};
-        pending = p;
-        respond(c, RC_OK, NULL, NULL);
-        if (invite) send_event(u->conn, "INVITE", invitation(t));
-        else send_event(t->captain->conn, "JOIN_REQUEST", player(u));
-    } else {
-        if (!*link) return 5009;
-        Pending *p = *link;
-        *link = p->next;
-        free(p);
-        respond(c, RC_OK, NULL, NULL);
-        cJSON *o = invite ? player(u) : team_info(t);
-        cJSON_AddBoolToObject(o, "accepted", accept);
-        send_event(invite ? t->captain->conn : u->conn, invite ? "INVITE_RESULT" : "JOIN_RESULT", o);
-        if (accept) join(u, t);
+    Pending *p = *link;
+    if (!p) return 5009;
+    User *u = p->user;
+    *link = p->next;
+    free(p);
+    respond(c, RC_OK, NULL, NULL);
+    cJSON *o = team_info(t);
+    cJSON_AddBoolToObject(o, "accepted", accept);
+    send_event(u->conn, "JOIN_RESULT", o);
+    if (accept) join(u, t);
+    return 0;
+}
+
+static int kick(Conn *c, Team *t, int user_id)
+{
+    User *u = NULL;
+    for (int i = 0; i < 3; i++)
+        if (t->members[i] && t->members[i]->id == user_id) u = t->members[i];
+    if (!u || u == c->user) return 5008;
+    respond(c, RC_OK, NULL, NULL);
+    drop_member(t, u);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "team_id", t->id);
+    cJSON_AddItemToObject(o, "by", player(c->user));
+    if (u->conn) send_event(u->conn, "KICKED", o);
+    else cJSON_Delete(o);
+    settle(t);
+    return 0;
+}
+
+static int delete_team(Conn *c, Team *t)
+{
+    respond(c, RC_OK, NULL, NULL);
+    cancel_all(t);
+    for (int i = 0; i < 3; i++) {
+        User *u = t->members[i];
+        if (!u) continue;
+        u->team = NULL;
+        if (u == c->user || !u->conn) continue;
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "team_id", t->id);
+        cJSON_AddItemToObject(o, "by", player(c->user));
+        send_event(u->conn, "TEAM_DELETED", o);
     }
+    free_team(t);
     return 0;
 }
 
@@ -335,34 +370,33 @@ static int execute(Conn *c, const cJSON *req)
     }
     if (!strcmp(cmd, "TEAM_CREATE"))
         return create_team(c, cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(req, "name")));
-    if (!strcmp(cmd, "TEAM_LIST") || !strcmp(cmd, "PLAYER_LIST") ||
-        !strcmp(cmd, "TEAM_JOIN_LIST") || !strcmp(cmd, "TEAM_INVITE_LIST") ||
+    if (!strcmp(cmd, "TEAM_LIST") || !strcmp(cmd, "TEAM_JOIN_LIST") ||
         !strcmp(cmd, "CHALLENGE_LIST")) return lists(c, cmd);
+    if (!strcmp(cmd, "TEAM_DELETE")) {
+        if (!t || u != t->captain) return 4002;
+        return t->match ? 5006 : delete_team(c, t);
+    }
 
-    int reply = !strcmp(cmd, "TEAM_JOIN_REPLY") || !strcmp(cmd, "TEAM_INVITE_REPLY") ||
-                !strcmp(cmd, "CHALLENGE_REPLY");
-    int invite = !strcmp(cmd, "TEAM_INVITE") || !strcmp(cmd, "TEAM_INVITE_REPLY");
+    int by_user = !strcmp(cmd, "TEAM_JOIN_REPLY") || !strcmp(cmd, "TEAM_KICK");
+    int reply = !strcmp(cmd, "TEAM_JOIN_REPLY") || !strcmp(cmd, "CHALLENGE_REPLY");
     int is_challenge = !strcmp(cmd, "CHALLENGE_SEND") || !strcmp(cmd, "CHALLENGE_REPLY") ||
                        !strcmp(cmd, "CHALLENGE_CANCEL") || !strcmp(cmd, "CHALLENGE_START");
-    int captain = !strcmp(cmd, "TEAM_JOIN_REPLY") || !strcmp(cmd, "TEAM_INVITE");
-    cJSON *id = cJSON_GetObjectItemCaseSensitive(req, captain ? "user_id" : "team_id");
+    cJSON *id = cJSON_GetObjectItemCaseSensitive(req, by_user ? "user_id" : "team_id");
     cJSON *answer = cJSON_GetObjectItemCaseSensitive(req, "accept");
     if (!cJSON_IsNumber(id) || id->valuedouble != id->valueint || (reply && !cJSON_IsBool(answer)))
         return 2000;
-    if (captain || is_challenge) {
+    if (by_user || is_challenge) {
         if (!t || u != t->captain) return 4002;
         if (t->match) return 5006;
     }
-    if (captain) {
-        for (u = online; u && u->id != id->valueint; u = u->online_next) {}
-    } else {
-        Team *other = teams;
-        while (other && other->id != id->valueint) other = other->next;
-        if (is_challenge)
-            return challenge(c, t, other, cmd, cJSON_IsTrue(answer));
-        t = other;
-    }
-    return membership(c, u, t, invite, reply, cJSON_IsTrue(answer));
+    if (by_user)
+        return !strcmp(cmd, "TEAM_KICK") ? kick(c, t, id->valueint)
+                                         : join_reply(c, t, id->valueint, cJSON_IsTrue(answer));
+    Team *other = teams;
+    while (other && other->id != id->valueint) other = other->next;
+    if (is_challenge)
+        return challenge(c, t, other, cmd, cJSON_IsTrue(answer));
+    return join_request(c, other);
 }
 
 void cmd_team(Conn *c, const cJSON *req)

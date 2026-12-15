@@ -30,7 +30,6 @@ def play(port):
     b.call("TEAM_CREATE", 5002, name="Đỏ")
     blue = b.call("TEAM_CREATE", name="Xanh")["team_id"]
     assert len(c.call("TEAM_LIST")["teams"]) == 2
-    assert len(a.call("PLAYER_LIST")["players"]) == 4
     a.call("CHALLENGE_SEND", team_id=blue)
     a.call("CHALLENGE_CANCEL", team_id=blue)
     assert not b.call("CHALLENGE_LIST")["incoming"]
@@ -43,13 +42,11 @@ def play(port):
     c.call("TEAM_JOIN_REQUEST", team_id=red)
     a.call("TEAM_JOIN_REPLY", user_id=c.id, accept=True)
     assert not b.call("CHALLENGE_LIST")["incoming"]
-    c.call("TEAM_INVITE", 4002, user_id=d.id)
     a.call("CHALLENGE_SEND", 5006, team_id=blue)
-    b.call("TEAM_INVITE", user_id=d.id)
-    assert d.call("TEAM_INVITE_LIST")["invites"][0]["team_id"] == blue
-    d.call("TEAM_INVITE_REPLY", team_id=blue, accept=True)
+    d.call("TEAM_JOIN_REQUEST", team_id=blue)
+    b.call("TEAM_JOIN_REPLY", user_id=d.id, accept=True)
     start(a, b, red, blue)
-    a.call("TEAM_INVITE", 5006, user_id=e.id)
+    e.call("TEAM_JOIN_REQUEST", 5006, team_id=red)
     green = e.call("TEAM_CREATE", name="Green")["team_id"]
     gold = f.call("TEAM_CREATE", name="Gold")["team_id"]
     start(e, f, green, gold)
@@ -88,8 +85,8 @@ def play(port):
     assert c.event("MATCH_END")["winner_team_id"] == red
     g, h = Pilot(port, "pilot6"), Pilot(port, "pilot7")
     for leader, extra, team in [(a, g, red), (b, h, blue)]:
-        leader.call("TEAM_INVITE", user_id=extra.id)
-        extra.call("TEAM_INVITE_REPLY", team_id=team, accept=True)
+        extra.call("TEAM_JOIN_REQUEST", team_id=team)
+        leader.call("TEAM_JOIN_REPLY", user_id=extra.id, accept=True)
     start(a, b, red, blue)
     for pilot, target in [(a, b), (b, a), (c, d), (d, c), (g, h), (h, g)]:
         pilot.fire(target)

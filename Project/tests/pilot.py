@@ -72,6 +72,13 @@ class Pilot(Client):
         finally:
             self.s.settimeout(5)
 
+    def try_event(self, name, action=None, timeout=1):
+        """Like event() but returns None when it does not arrive in time."""
+        try:
+            return self.event(name, action, timeout)
+        except socket.timeout:
+            return None
+
     def drain(self, wait=0.3):
         """Read everything the server has sent so far into the queue."""
         self.s.settimeout(wait)

@@ -15,7 +15,7 @@ const char *proto_default_msg(int code)
     case 5002: return "Team name taken";
     case 5004: return "Already in a team";
     case 5006: return "Team unavailable";
-    case 5007: return "Player offline or unknown";
+    case 5008: return "Not a member";
     case 5009: return "Request not found";
     case 5010: return "Already pending";
     case 6002: return "Challenge not found or not ready";
