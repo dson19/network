@@ -1,5 +1,6 @@
 #include "match.h"
 #include "log.h"
+#include "ship.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +9,7 @@
 /* 2 * slot + side gives A0 B0 A1 B1 A2 B2. */
 typedef struct {
     User *user;
-    int hp, rounds, damage;
+    ShipStats st;
 } Ship;
 
 typedef struct Match {
@@ -38,7 +39,6 @@ static cJSON *snapshot(Match *m, Team *viewer)
 {
     cJSON *state = cJSON_CreateObject();
     cJSON_AddNumberToObject(state, "match_id", m->id);
-    cJSON_AddNullToObject(state, "chest");
     if (m->deadline) {
         cJSON *turn = cJSON_AddObjectToObject(state, "turn");
         cJSON_AddItemToObject(turn, "player", player(m->ships[m->current].user));
@@ -59,14 +59,33 @@ static cJSON *snapshot(Match *m, Team *viewer)
             cJSON_AddItemToArray(ships, o);
             cJSON_AddNumberToObject(o, "slot", i / 2);
             cJSON_AddBoolToObject(o, "online", s->user->conn != NULL);
-            cJSON_AddBoolToObject(o, "alive", s->hp > 0);
-            cJSON_AddNumberToObject(o, "hp", s->hp);
+            ShipStats *st = &s->st;
+            cJSON_AddBoolToObject(o, "alive", st->hp > 0);
+            cJSON_AddNumberToObject(o, "hp", st->hp);
+            cJSON *armor = cJSON_AddArrayToObject(o, "armor");     /* lớp ngoài trước */
+            for (int j = st->layers - 1; j >= 0; j--) {
+                cJSON *layer = cJSON_CreateObject();
+                cJSON_AddStringToObject(layer, "type", st->armor[j].type == ARMOR_BASIC ? "BASIC" : "ADVANCED");
+                cJSON_AddNumberToObject(layer, "amor", st->armor[j].amor);
+                cJSON_AddItemToArray(armor, layer);
+            }
+            cJSON_AddNumberToObject(o, "missiles", st->missiles);
             cJSON *guns = cJSON_AddArrayToObject(o, "guns");
-            cJSON *gun = cJSON_CreateObject();
-            cJSON_AddStringToObject(gun, "type", "AUTO");
-            if (viewer == t) cJSON_AddNumberToObject(gun, "mag", s->rounds);
-            cJSON_AddItemToArray(guns, gun);
-            for (int j = 1; j < 4; j++) cJSON_AddItemToArray(guns, cJSON_CreateNull());
+            for (int j = 0; j < SHIP_GUNS; j++) {
+                if (!st->gun[j]) {
+                    cJSON_AddItemToArray(guns, cJSON_CreateNull());
+                    continue;
+                }
+                cJSON *gun = cJSON_CreateObject();
+                cJSON_AddStringToObject(gun, "type", st->gun[j] == GUN_AUTO ? "AUTO" : "LASER");
+                if (viewer == t) cJSON_AddNumberToObject(gun, "mag", st->mag[j]);
+                cJSON_AddItemToArray(guns, gun);
+            }
+            if (viewer == t) {
+                cJSON_AddNumberToObject(o, "coin", st->coin);
+                cJSON_AddNumberToObject(o, "ammo_boxes", st->ammo_boxes);
+                cJSON_AddNumberToObject(o, "power_packs", st->power_packs);
+            }
         }
     }
     return state;
@@ -86,11 +105,17 @@ static void broadcast(Match *m, const char *event, cJSON *data)
     cJSON_Delete(data);
 }
 
-static void update(Match *m, User *u, const char *action, const char *reason)
+static cJSON *update_data(User *u, const char *action)
 {
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "action", action);
     cJSON_AddItemToObject(o, "player", player(u));
+    return o;
+}
+
+static void update(Match *m, User *u, const char *action, const char *reason)
+{
+    cJSON *o = update_data(u, action);
     if (reason) cJSON_AddStringToObject(o, "reason", reason);
     broadcast(m, "MATCH_UPDATE", o);
 }
@@ -101,7 +126,8 @@ static void next_turn(Match *m)
     for (int n = 0; n < 6; n++) {
         m->current = (m->current + 1) % 6;
         Ship *s = &m->ships[m->current];
-        if (!s->hp || !s->user->conn) continue;
+        if (!s->st.hp || !s->user->conn) continue;
+        s->st.coin += SHIP_TURN_COIN;
         m->deadline = millis(CLOCK_MONOTONIC) + 30000;
         m->turns++;
         cJSON *o = cJSON_CreateObject();
@@ -124,7 +150,10 @@ int match_start(Conn *c, Team *a, Team *b)
     a->match = b->match = m;
     for (int i = 0; i < 6; i++) {
         User *u = m->teams[i % 2]->members[i / 2];
-        if (u) m->ships[i] = (Ship){u, 1000, 50, 0};
+        if (u) {
+            m->ships[i].user = u;
+            ship_init(&m->ships[i].st);
+        }
     }
     respond(c, RC_OK, NULL, NULL);
     cJSON *o = cJSON_CreateObject();
@@ -149,8 +178,8 @@ static void finish(Match *m, int loser, const char *reason)
         if (!s->user) continue;
         cJSON *p = player(s->user);
         cJSON_AddNumberToObject(p, "team_id", s->user->team->id);
-        cJSON_AddBoolToObject(p, "survived", s->hp > 0);
-        cJSON_AddNumberToObject(p, "damage_dealt", s->damage);
+        cJSON_AddBoolToObject(p, "survived", s->st.hp > 0);
+        cJSON_AddNumberToObject(p, "damage_dealt", s->st.damage_dealt);
         cJSON_AddItemToArray(stats, p);
     }
     broadcast(m, "MATCH_END", o);
@@ -169,7 +198,7 @@ static int remaining(Match *m, int side)
 {
     int alive = 0, connected = 0;
     for (int i = side; i < 6; i += 2) {
-        if (m->ships[i].hp) {
+        if (m->ships[i].st.hp) {
             alive++;
             if (m->ships[i].user->conn) connected++;
         }
@@ -230,50 +259,111 @@ void match_clear(void)
     }
 }
 
-static int match_command(Conn *c, const cJSON *req, int attack)
+/* Số nguyên trong JSON; 0 nếu thiếu hoặc sai kiểu. */
+static int int_field(const cJSON *req, const char *key, int *out)
+{
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(req, key);
+    if (!cJSON_IsNumber(v) || v->valuedouble != v->valueint) return 0;
+    *out = v->valueint;
+    return 1;
+}
+
+static int attack(Conn *c, Match *m, Ship *from, int my_turn, const cJSON *req)
+{
+    int target, missiles = 0, idx[SHIP_GUNS], n = 0, extra = 0;
+    const cJSON *indexes = cJSON_GetObjectItemCaseSensitive(req, "indexes");
+    if (!int_field(req, "target", &target)) return 2000;
+    if (cJSON_GetObjectItemCaseSensitive(req, "missiles") && !int_field(req, "missiles", &missiles))
+        return 2000;
+    if (indexes && !cJSON_IsArray(indexes)) return 2000;
+    for (const cJSON *it = indexes ? indexes->child : NULL; it; it = it->next) {
+        if (!cJSON_IsNumber(it) || it->valuedouble != it->valueint) return 2000;
+        if (n < SHIP_GUNS) idx[n++] = it->valueint;
+        else extra = 1;
+    }
+    if (!my_turn) return 7002;
+    Ship *to = NULL;
+    for (int i = 1 - m->current % 2; i < 6; i += 2)
+        if (m->ships[i].user && m->ships[i].st.hp && m->ships[i].user->id == target) to = &m->ships[i];
+    int damage, armor_lost, hp_lost;
+    if (!to || extra) return 7007;
+    int rc = ship_fire(&from->st, idx, n, missiles, &damage);
+    if (rc) return rc;
+    ship_hit(&to->st, damage, &armor_lost, &hp_lost);
+    from->st.damage_dealt += armor_lost + hp_lost;
+    int destroyed = !to->st.hp;
+    if (destroyed) from->st.coin += SHIP_KILL_COIN;
+
+    respond(c, RC_OK, NULL, NULL);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "action", "ATTACK");
+    cJSON_AddItemToObject(o, "attacker", player(from->user));
+    cJSON_AddItemToObject(o, "target", player(to->user));
+    cJSON *list = cJSON_AddArrayToObject(o, "indexes");
+    for (int k = 0; k < n; k++) cJSON_AddItemToArray(list, cJSON_CreateNumber(idx[k]));
+    cJSON_AddNumberToObject(o, "missiles", missiles);
+    cJSON_AddNumberToObject(o, "damage", damage);
+    cJSON_AddNumberToObject(o, "armor_lost", armor_lost);
+    cJSON_AddNumberToObject(o, "hp_lost", hp_lost);
+    cJSON_AddBoolToObject(o, "destroyed", destroyed);
+    broadcast(m, "MATCH_UPDATE", o);
+    if (destroyed) {
+        log_server("SHIP_DESTROYED match=%d attacker=%s target=%s", m->id,
+                   from->user->username, to->user->username);
+        update(m, to->user, "SHIP_DESTROYED", "ATTACK");
+    }
+    int side = to - m->ships;
+    if (!remaining(m, side % 2)) finish(m, side % 2, "ELIMINATED");
+    else next_turn(m);
+    return 0;
+}
+
+static int match_command(Conn *c, const cJSON *req, const char *cmd)
 {
     Team *t = c->user->team;
     Match *m = t ? t->match : NULL;
     if (!m) return 7001;
-    if (!attack) {
+    if (!strcmp(cmd, "GAME_STATE")) {
         cJSON *data = cJSON_CreateObject();
         cJSON_AddItemToObject(data, "state", snapshot(m, t));
         respond(c, RC_OK, NULL, data);
         return 0;
     }
-    cJSON *target = cJSON_GetObjectItemCaseSensitive(req, "target");
-    cJSON *indexes = cJSON_GetObjectItemCaseSensitive(req, "indexes");
-    cJSON *missiles = cJSON_GetObjectItemCaseSensitive(req, "missiles");
-    if (!cJSON_IsNumber(target) || target->valuedouble != target->valueint ||
-        !cJSON_IsNumber(missiles) || missiles->valuedouble != missiles->valueint ||
-        !cJSON_IsArray(indexes)) return 2000;
-    Ship *from = &m->ships[m->current];
-    if (!m->deadline || from->user != c->user) return 7002;
-    int enemy = 1 - m->current % 2;
-    Ship *to = NULL;
-    for (int i = enemy; i < 6; i += 2)
-        if (m->ships[i].hp && m->ships[i].user->id == target->valueint) to = &m->ships[i];
-    cJSON *gun = cJSON_GetArrayItem(indexes, 0);
-    if (!to || missiles->valueint || cJSON_GetArraySize(indexes) != 1 ||
-        !cJSON_IsNumber(gun) || gun->valuedouble != 0 || !from->rounds) return 7007;
-    respond(c, RC_OK, NULL, NULL);
-    from->rounds--;
-    from->damage += 100;
-    to->hp -= 100;
-    cJSON *o = cJSON_CreateObject();
-    cJSON_AddStringToObject(o, "action", "ATTACK");
-    cJSON_AddItemToObject(o, "attacker", player(from->user));
-    cJSON_AddItemToObject(o, "target", player(to->user));
-    cJSON_AddItemToObject(o, "indexes", cJSON_Duplicate(indexes, 1));
-    cJSON_AddNumberToObject(o, "missiles", 0);
-    cJSON_AddNumberToObject(o, "damage", 100);
-    cJSON_AddNumberToObject(o, "armor_lost", 0);
-    cJSON_AddNumberToObject(o, "hp_lost", 100);
-    cJSON_AddBoolToObject(o, "destroyed", !to->hp);
+    Ship *me = NULL;
+    for (int i = 0; i < 6; i++)
+        if (m->ships[i].user == c->user) me = &m->ships[i];
+    int my_turn = m->deadline && me == &m->ships[m->current];
+    int value, healed, rc;
+    cJSON *o;
+
+    if (!strcmp(cmd, "ATTACK")) return attack(c, m, me, my_turn, req);
+    if (!strcmp(cmd, "BUY")) {
+        const cJSON *item = cJSON_GetObjectItemCaseSensitive(req, "item");
+        if (!cJSON_IsString(item) || !int_field(req, "qty", &value)) return 2000;
+        if (!my_turn) return 7002;
+        if ((rc = ship_buy(&me->st, item->valuestring, value))) return rc;
+        respond(c, RC_OK, NULL, NULL);
+        o = update_data(c->user, "PURCHASE");
+        cJSON_AddStringToObject(o, "item", item->valuestring);
+        cJSON_AddNumberToObject(o, "qty", value);
+        log_server("PURCHASE match=%d user=%s item=%s qty=%d coin=%d", m->id, c->user->username,
+                   item->valuestring, value, me->st.coin);
+    } else if (!strcmp(cmd, "REPAIR")) {
+        if (!int_field(req, "hp", &value) || value < 1) return 2000;
+        if (!my_turn) return 7002;
+        if ((rc = ship_repair(&me->st, value, &healed))) return rc;
+        respond(c, RC_OK, NULL, NULL);
+        o = update_data(c->user, "REPAIR");
+        cJSON_AddNumberToObject(o, "hp", healed);
+    } else {
+        if (!int_field(req, "index", &value) || value < 0 || value >= SHIP_GUNS) return 2000;
+        if (!me->st.hp) return 7002;
+        if ((rc = ship_reload(&me->st, value))) return rc;
+        respond(c, RC_OK, NULL, NULL);
+        o = update_data(c->user, "RELOAD");
+        cJSON_AddNumberToObject(o, "index", value);
+    }
     broadcast(m, "MATCH_UPDATE", o);
-    if (!to->hp) update(m, to->user, "SHIP_DESTROYED", "ATTACK");
-    if (!remaining(m, enemy)) finish(m, enemy, "ELIMINATED");
-    else next_turn(m);
     return 0;
 }
 
@@ -281,6 +371,6 @@ void cmd_match(Conn *c, const cJSON *req)
 {
     match_timers();
     const char *cmd = cJSON_GetObjectItemCaseSensitive(req, "cmd")->valuestring;
-    int error = match_command(c, req, !strcmp(cmd, "ATTACK"));
+    int error = match_command(c, req, cmd);
     if (error) respond(c, error, NULL, NULL);
 }

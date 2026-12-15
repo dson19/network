@@ -34,6 +34,9 @@ static const struct {
     { "CHALLENGE_CANCEL", 1, cmd_team },
     { "CHALLENGE_START", 1, cmd_team },
     { "GAME_STATE", 1, cmd_match },
+    { "BUY", 1, cmd_match },
+    { "REPAIR", 1, cmd_match },
+    { "RELOAD", 1, cmd_match },
     { "ATTACK", 1, cmd_match },
     { "LOGOUT",          1, cmd_logout },
 };

@@ -22,7 +22,11 @@ const char *proto_default_msg(int code)
     case 6003: return "Same team";
     case 7001: return "Not in match";
     case 7002: return "Invalid turn";
+    case 7004: return "Not enough coin";
+    case 7005: return "Capacity full";
     case 7007: return "Invalid attack";
+    case 7009: return "No reserve";
+    case 7010: return "HP full";
     case RC_INTERNAL_ERROR:      return "Internal error";
     default:                   return "Error";
     }

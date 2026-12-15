@@ -99,6 +99,10 @@ class Pilot(Client):
         self.drain(wait)
         self.events = []
 
+    def flush(self):
+        """Forget everything received so far (shorter wait than clear)."""
+        self.clear(0.05)
+
     def state(self):
         return self.call("GAME_STATE")["state"]
 
@@ -112,9 +116,7 @@ class Pilot(Client):
         return None
 
     def attack(self, target, indexes=(0,), missiles=0, expected=1000):
-        return self.code("ATTACK", target=target.id, indexes=list(indexes), missiles=missiles) \
-            if expected is None else self.call("ATTACK", expected, target=target.id,
-                                               indexes=list(indexes), missiles=missiles)
+        self.call("ATTACK", expected, target=target.id, indexes=list(indexes), missiles=missiles)
 
     def fire(self, other, expected=1000):
         self.call("ATTACK", expected, target=other.id, indexes=[0], missiles=0)
@@ -145,6 +147,36 @@ def duel(port, prefix):
     start_match(a, b, red, blue)
     a.event("TURN_START")
     return a, b, red, blue
+
+
+def pass_turn(p, target, repair=True):
+    """End p's turn by attacking `target` with the auto gun (heals and buys a box if needed)."""
+    me = p.ship()
+    if repair and me["hp"] < 1000:
+        p.call("REPAIR", hp=1000 - me["hp"])
+    if me["guns"][0]["mag"] < 5 and me["ammo_boxes"] == 0:
+        p.call("BUY", item="AMMO_BOX", qty=1)
+    p.attack(target)
+
+
+def advance(pilots, aim, subject):
+    """Pass other players' turns (aim[p] is whom p shoots) until it is `subject`'s turn."""
+    byid = {p.id: p for p in pilots}
+    while True:
+        cur = subject.state()["turn"]["player"]["user_id"]
+        if cur == subject.id:
+            return
+        pass_turn(byid[cur], aim[byid[cur]])
+
+
+def grow(pilots, aim, subject, coin, limit=80):
+    """Play turns (subject passes too) until subject starts a turn holding at least `coin`."""
+    for _ in range(limit):
+        if subject.ship()["coin"] >= coin:
+            return True
+        pass_turn(subject, aim[subject])
+        advance(pilots, aim, subject)
+    return False
 
 
 def run(main):
