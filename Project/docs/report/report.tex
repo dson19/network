@@ -71,7 +71,7 @@
 % =====================================================================
 \section{Giới thiệu}
 
-\textbf{Đề tài.} Xây dựng trò chơi nhiều người chơi theo mô hình client--server trên TCP. Người chơi lập đội tối đa 3 người, thách đấu đội khác và điều khiển phi thuyền tấn công đối phương. Đội nào bị hạ hết phi thuyền trước thì thua. Coin để mua trang bị kiếm được bằng cách trả lời câu hỏi trắc nghiệm trong các rương kho báu.
+\textbf{Đề tài.} Xây dựng trò chơi nhiều người chơi theo mô hình client--server trên TCP. Người chơi lập đội tối đa 3 người, thách đấu đội khác và điều khiển phi thuyền tấn công đối phương. Đội nào bị hạ hết phi thuyền trước thì thua. Coin để mua trang bị kiếm được bằng cách trả lời câu hỏi trắc nghiệm trong các rương kho báu. Bản cài đặt của nhóm không có rương: coin đến từ mỗi lượt chơi và từ việc hạ tàu đối phương (Mục~\ref{sec:rules-coin}).
 
 \textbf{Mục tiêu thiết kế.}
 \begin{itemize}
@@ -119,12 +119,12 @@ Sửa tàu (lệnh \cmd{REPAIR}) & 1/HP & -- & Tối đa 1000 HP; tàu đã ch�
 \end{table}
 
 \begin{itemize}
-  \item \textbf{Đạn:} \emph{băng} là số đạn đang lắp trong một khẩu, \emph{kho} là số thùng đạn/bộ nguồn dự trữ. Mỗi khẩu có băng riêng; kho dùng chung cho cùng loại pháo. Reload làm được bất cứ lúc nào, mỗi lần lấy 1 thùng hoặc 1 bộ, số đạn còn trong băng cũ bị bỏ. Băng hết thì tự reload nếu kho còn.
-  \item \textbf{Giáp:} lớp mua sau nằm ngoài nên bị trừ trước. Nếu đã có 2 lớp nhưng có lớp bị hư, mua giáp mới sẽ thay lớp còn ít Amor hơn. Nếu cả 2 lớp vẫn đầy thì không mua được (\cmd{7005}). Lớp về 0 Amor thì bị gỡ.
+  \item \textbf{Đạn:} \emph{băng} là số đạn đang lắp trong một khẩu, \emph{kho} là số thùng đạn/bộ nguồn dự trữ. Mỗi khẩu có băng riêng; kho dùng chung cho cùng loại pháo. Reload làm được bất cứ lúc nào, mỗi lần lấy 1 thùng hoặc 1 bộ, số đạn còn trong băng cũ bị bỏ. Reload khi băng còn đầy vẫn được và vẫn tốn 1 thùng hoặc 1 bộ. Khi tấn công, khẩu được chọn mà băng không đủ đạn thì tự reload trước khi bắn; sau khi bắn, băng về 0 thì tự reload. Cả hai trường hợp chỉ xảy ra khi kho còn.
+  \item \textbf{Giáp:} lớp mua sau nằm ngoài nên bị trừ trước. Lớp \emph{đầy} là lớp còn nguyên Amor của loại đó (500 hoặc 1500). Nếu đã có 2 lớp nhưng có lớp không đầy, mua giáp mới sẽ bỏ lớp còn ít Amor hơn (bằng nhau thì bỏ lớp trong) và lắp lớp mới ở ngoài cùng. Nếu cả 2 lớp đều đầy thì không mua được (\cmd{7005}). Lớp về 0 Amor thì bị gỡ.
   \item \textbf{Sát thương:} mỗi điểm Damage trừ 1 Amor, bắt đầu từ lớp ngoài; phần dư trừ vào HP. HP về 0 thì tàu bị hạ, không hồi sinh.
   \item \textbf{Tấn công:} chọn 1 mục tiêu, sau đó chọn phần pháo (chỉ 1 loại: tự động hoặc laze, chọn các khẩu bắn theo số chỗ lắp), phần tên lửa (chọn số quả), hoặc cả hai. Không được trộn 2 loại pháo. Mỗi lần tấn công, pháo tự động bắn 5 viên trong băng (50 damage), mỗi khẩu laze bắn 1 phát (100 damage).
   \item \textbf{Mua bán:} mua theo kiểu tất cả hoặc không: thiếu coin hoặc thiếu chỗ cho toàn bộ \cmd{qty} thì từ chối cả lệnh. Đồ đã mua không bán lại được.
-  \item \textbf{Coin:} người nhận lượt được cộng 300 coin khi lượt bắt đầu. Người hạ một tàu đối phương được cộng thêm 1000 coin. Coin tính riêng từng người, chỉ đồng đội thấy.
+  \item \label{sec:rules-coin}\textbf{Coin:} người nhận lượt được cộng 300 coin khi lượt bắt đầu. Người hạ một tàu đối phương được cộng thêm 1000 coin. Coin tính riêng từng người, chỉ đồng đội thấy.
 \end{itemize}
 
 \subsection{Lượt}
@@ -263,12 +263,12 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Đổi mật khẩu \newline \cmd{CHANGE\_PASSWORD} &
 \{"cmd":~"CHANGE\_\allowbreak{}PASSWORD", "old\_password":~"Abc123", "new\_password":~"Xyz789"\} &
-\textit{Thành công sau khi lưu thay đổi vào file, phiên giữ nguyên:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{3003} password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
+\textit{Thành công sau khi lưu thay đổi vào file, phiên giữ nguyên:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3003} password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
 \midrule
 
 \normalfont Tạo đội \newline \cmd{TEAM\_CREATE} &
 \{"cmd":~"TEAM\_\allowbreak{}CREATE", "name":~"Rong~Bay"\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"team\_id":~5\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} tên đội thiếu, sai kiểu hoặc không dài 1--30 ký tự\newline \cmd{3001} chưa đăng nhập\newline \cmd{5004} đã ở trong một đội\newline \cmd{5002} tên đội đã tồn tại \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"team\_id":~5, "team\_name":~"Rong~Bay"\}\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} tên đội thiếu, sai kiểu hoặc không dài 1--30 ký tự\newline \cmd{5004} đã ở trong một đội\newline \cmd{5002} tên đội đã tồn tại \\
 \midrule
 
 \normalfont Xóa đội \newline \cmd{TEAM\_DELETE} &
@@ -283,7 +283,7 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Xin vào đội \newline \cmd{TEAM\_JOIN\_REQUEST} &
 \{"cmd":~"TEAM\_\allowbreak{}JOIN\_\allowbreak{}REQUEST", "team\_id":~5\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{5004} đã ở trong một đội\newline \cmd{5001} không có đội này\newline \cmd{5006} đội không available\newline \cmd{5010} đã xin vào đội này rồi \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{5001} không có đội này\newline \cmd{5004} đã ở trong một đội\newline \cmd{5006} đội đã đủ 3 người hoặc đang trong trận\newline \cmd{5010} đã xin vào đội này rồi \\
 \midrule
 
 \normalfont Danh sách xin vào \newline \cmd{TEAM\_JOIN\_LIST} &
@@ -293,17 +293,17 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Duyệt xin vào \newline \cmd{TEAM\_JOIN\_REPLY} &
 \{"cmd":~"TEAM\_\allowbreak{}JOIN\_\allowbreak{}REPLY", "user\_id":~3, "accept":~true\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{user\_id}, \cmd{accept}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{5009} không có lời xin vào của người này (chưa gửi hoặc đã bị hủy)\newline \cmd{5006} đội không available \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{user\_id}, \cmd{accept}\newline \cmd{4002} không phải đội trưởng\newline \cmd{5006} đội đang trong trận\newline \cmd{5009} không có lời xin vào của người này (chưa gửi hoặc đã bị hủy) \\
 \midrule
 
 \normalfont Xóa thành viên \newline \cmd{TEAM\_KICK} &
 \{"cmd":~"TEAM\_\allowbreak{}KICK", "user\_id":~2\} &
-\textit{Chỉ đội trưởng được xóa thành viên trong đội mình.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{user\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{5008} người được chọn không thuộc đội của người gửi\newline \cmd{5006} đội không available \\
+\textit{Chỉ đội trưởng được xóa thành viên trong đội mình.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{user\_id}\newline \cmd{4002} không phải đội trưởng\newline \cmd{5006} đội đang trong trận\newline \cmd{5008} người được chọn không thuộc đội của người gửi, hoặc là chính đội trưởng \\
 \midrule
 
 \normalfont Gửi thách đấu \newline \cmd{CHALLENGE\_SEND} &
 \{"cmd":~"CHALLENGE\_\allowbreak{}SEND", "team\_id":~8\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{5001} không có đội này\newline \cmd{6003} thách đấu chính đội mình\newline \cmd{5006} đội không available\newline \cmd{5010} đã có lời thách đấu giữa hai đội \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{4002} không phải đội trưởng\newline \cmd{5006} đội mình đang trong trận\newline \cmd{5001} không có đội này\newline \cmd{6003} thách đấu chính đội mình\newline \cmd{5006} đội kia đang trong trận hoặc hai đội khác số người\newline \cmd{5010} đã có lời thách đấu giữa hai đội \\
 \midrule
 
 \normalfont Danh sách thách đấu \newline \cmd{CHALLENGE\_LIST} &
@@ -313,17 +313,17 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Trả lời thách đấu \newline \cmd{CHALLENGE\_REPLY} &
 \{"cmd":~"CHALLENGE\_\allowbreak{}REPLY", "team\_id":~8, "accept":~true\} &
-\textit{Chấp nhận thì đánh dấu lời thách đấu đã được chấp nhận, từ chối thì xóa lời thách đấu. Server báo kết quả cho đội gửi qua \cmd{CHALLENGE\_RESULT}.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}, \cmd{accept}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{6002} không có lời thách đấu đang chờ trả lời từ đội này\newline \cmd{5006} đội không available \\
+\textit{Chấp nhận thì đánh dấu lời thách đấu đã được chấp nhận, từ chối thì xóa lời thách đấu. Server báo kết quả cho đội gửi qua \cmd{CHALLENGE\_RESULT}.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}, \cmd{accept}\newline \cmd{4002} không phải đội trưởng\newline \cmd{5006} đội mình đang trong trận\newline \cmd{6002} không có đội này hoặc là chính đội mình\newline \cmd{5006} đội kia đang trong trận hoặc hai đội khác số người\newline \cmd{6002} không có lời thách đấu đang chờ trả lời từ đội này \\
 \midrule
 
 \normalfont Hủy thách đấu \newline \cmd{CHALLENGE\_CANCEL} &
 \{"cmd":~"CHALLENGE\_\allowbreak{}CANCEL", "team\_id":~8\} &
-\textit{Hủy lời thách đấu đã gửi, kể cả khi đã được chấp nhận và trận chưa bắt đầu.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{6002} không có lời thách đấu đã gửi tới đội này \\
+\textit{Hủy lời thách đấu đã gửi, kể cả khi đã được chấp nhận và trận chưa bắt đầu.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{4002} không phải đội trưởng\newline \cmd{5006} đội mình đang trong trận\newline \cmd{6002} không có đội này hoặc là chính đội mình\newline \cmd{5006} đội kia đang trong trận hoặc hai đội khác số người\newline \cmd{6002} không có lời thách đấu đã gửi tới đội này \\
 \midrule
 
 \normalfont Bắt đầu trận \newline \cmd{CHALLENGE\_START} &
 \{"cmd":~"CHALLENGE\_\allowbreak{}START", "team\_id":~8\} &
-\textit{Đội trưởng đội gửi bắt đầu trận với đội đã chấp nhận.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{3001} chưa đăng nhập\newline \cmd{4002} không phải đội trưởng\newline \cmd{6002} không có lời thách đấu đã gửi và được đội này chấp nhận\newline \cmd{5006} đội không available \\
+\textit{Đội trưởng đội gửi bắt đầu trận với đội đã chấp nhận.}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{team\_id}\newline \cmd{4002} không phải đội trưởng\newline \cmd{5006} đội mình đang trong trận\newline \cmd{6002} không có đội này hoặc là chính đội mình\newline \cmd{5006} đội kia đang trong trận hoặc hai đội khác số người\newline \cmd{6002} không có lời thách đấu đã gửi và được đội này chấp nhận \\
 \midrule
 
 \normalfont Lấy trạng thái trận \newline \cmd{GAME\_STATE} &
@@ -333,22 +333,22 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Mua vật phẩm \newline \cmd{BUY} &
 \{"cmd":~"BUY", "item":~"LASER", "qty":~1\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{item}, \cmd{qty}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7004} không đủ coin cho toàn bộ \cmd{qty}\newline \cmd{7005} đã đủ 3 laze, 4 tên lửa, hoặc 2 lớp giáp còn đầy \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{2000} thiếu \cmd{item}, \cmd{qty}, hoặc sai kiểu\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{2000} \cmd{item} không có trong Bảng trang bị, \cmd{qty} nhỏ hơn 1, hoặc mua giáp với \cmd{qty} khác 1\newline \cmd{7005} đã đủ 3 laze, 4 tên lửa, hoặc 2 lớp giáp còn đầy\newline \cmd{7004} không đủ coin cho toàn bộ \cmd{qty} \\
 \midrule
 
 \normalfont Sửa tàu \newline \cmd{REPAIR} &
 \{"cmd":~"REPAIR", "hp":~150\} &
-\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu \cmd{hp}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7004} không đủ coin\newline \cmd{7010} HP đã đầy \\
+\js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{2000} thiếu \cmd{hp}, sai kiểu hoặc nhỏ hơn 1\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7010} HP đã đầy\newline \cmd{7004} không đủ coin cho phần HP được hồi \\
 \midrule
 
 \normalfont Nạp đạn \newline \cmd{RELOAD} &
 \{"cmd":~"RELOAD", "index":~1\} &
-\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu \cmd{index}, ngoài 0--3, hoặc chỗ chưa lắp pháo\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} tàu đã bị hạ\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
+\textit{Thành công, làm được cả ngoài lượt:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{2000} thiếu \cmd{index}, sai kiểu hoặc ngoài 0--3\newline \cmd{7002} tàu đã bị hạ\newline \cmd{2000} chỗ chưa lắp pháo\newline \cmd{7009} hết thùng đạn (chỗ 0) hoặc hết bộ nguồn (chỗ 1--3) \\
 \midrule
 
 \normalfont Tấn công \newline \cmd{ATTACK} &
 \{"cmd":~"ATTACK", "target":~4, "indexes":~[1, 2], "missiles":~1\} &
-\textit{Thành công, lượt kết thúc:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7007} tấn công không hợp lệ \\
+\textit{\cmd{indexes} và \cmd{missiles} không bắt buộc (mặc định \cmd{[]} và \cmd{0}) nhưng phải có ít nhất một phần.}\newline \textit{Thành công, lượt kết thúc:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK"\}}\newline \textit{Lỗi:}\newline \cmd{3001} chưa đăng nhập\newline \cmd{7001} không ở trong trận\newline \cmd{2000} thiếu \cmd{target}, hoặc \cmd{target}, \cmd{indexes}, \cmd{missiles} sai kiểu\newline \cmd{7002} không phải lượt của người chơi\newline \cmd{7007} mục tiêu cùng đội hoặc đã bị hạ; không chọn gì để bắn; chỉ số ngoài 0--3, chỗ chưa lắp pháo, chọn trùng chỗ hoặc trộn pháo tự động với laze; hết đạn cả băng lẫn kho; \cmd{missiles} lớn hơn số đang có \\
 \bottomrule
 \caption{Request và response message của toàn bộ lệnh}\label{tab:commands-detail}
 \end{longtable}
@@ -359,7 +359,13 @@ Mọi chỗ nhắc tới một người chơi (\cmd{player}, \cmd{attacker}, \cm
 
 \cmd{state} là snapshot trận mới nhất, gửi kèm mọi event trong trận. Mỗi người nhận một bản riêng, gồm \cmd{match\_id}, \cmd{turn} (người đang tới lượt và \cmd{deadline\_ms}) và \cmd{teams}. Khi không có ai nhận lượt được, \cmd{turn} là \cmd{null}.
 
-Mỗi đội trong \cmd{teams} có danh sách \cmd{ships}. Mỗi tàu có \cmd{user\_id}, \cmd{username}, \cmd{slot}, \cmd{online}, \cmd{alive}, \cmd{hp}, \cmd{armor}, \cmd{missiles} và mảng \cmd{guns} gồm 4 chỗ lắp pháo (chỗ 0 là pháo tự động, chỗ 1--3 là laze, chỗ trống là \cmd{null}). Tàu cùng đội có thêm \cmd{coin}, số đạn trong băng từng khẩu (\cmd{mag}), \cmd{ammo\_boxes} và \cmd{power\_packs}; tàu đối phương bị giấu các trường này. Trong bảng dưới, \cmd{\{...\}} và \cmd{[...]} là phần được lược bớt cho gọn.
+Mỗi đội trong \cmd{teams} có danh sách \cmd{ships}. Mỗi tàu có \cmd{user\_id}, \cmd{username}, \cmd{slot}, \cmd{online}, \cmd{alive}, \cmd{hp}, \cmd{armor}, \cmd{missiles} và \cmd{guns}:
+\begin{itemize}
+  \item \cmd{armor} là mảng các lớp giáp, lớp ngoài cùng đứng đầu, mỗi lớp có dạng \cmd{\{"type":"BASIC"|"ADVANCED", "amor":500\}}. Không có giáp thì là \cmd{[]}.
+  \item \cmd{guns} là mảng 4 chỗ lắp pháo theo chỉ số 0--3. Chỗ có pháo là \cmd{\{"type":"AUTO"|"LASER"\}}, chỗ trống là \cmd{null}. Chỗ 0 luôn là \cmd{AUTO}.
+  \item Tàu cùng đội có thêm \cmd{coin}, \cmd{ammo\_boxes}, \cmd{power\_packs} và trường \cmd{mag} (số đạn trong băng) trong mỗi khẩu. Tàu đối phương bị giấu các trường này.
+\end{itemize}
+Ví dụ một tàu cùng đội: \cmd{\{"user\_id":1, "username":"son", "slot":0, "online":true, "alive":true, "hp":820, "armor":[\{"type":"BASIC","amor":300\}], "missiles":1, "guns":[\{"type":"AUTO","mag":45\}, \{"type":"LASER","mag":9\}, null, null], "coin":1300, "ammo\_boxes":0, "power\_packs":1\}}. Trong bảng dưới, \cmd{\{...\}} và \cmd{[...]} là phần được lược bớt cho gọn.
 
 Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lượt, mất kết nối, kết nối lại, tàu bị hạ) dùng chung một event \cmd{MATCH\_UPDATE}; trường \cmd{action} cho biết chuyện gì vừa xảy ra.
 
@@ -380,18 +386,20 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 \midrule
 
 \normalfont Kết quả xin vào \newline \cmd{JOIN\_RESULT} &
-\{"type":~"evt", "evt":~"JOIN\_\allowbreak{}RESULT", "data":~\{"team\_id":~5, "accepted":~true\}\} \\
+\{"type":~"evt", "evt":~"JOIN\_\allowbreak{}RESULT", "data":~\{"team\_id":~5, "team\_name":~"Rong~Bay", "accepted":~true\}\} \\
 \midrule
 
 \normalfont Cập nhật đội \newline \cmd{TEAM\_UPDATE} &
-\{"type":~"evt", "evt":~"TEAM\_\allowbreak{}UPDATE", "data":~\{"team\_id":~5, "members":~[\{"slot":~0, "user\_id":~1, "username":~"son", "is\_captain":~true, "online":~true\}]\}\} \\
+\{"type":~"evt", "evt":~"TEAM\_\allowbreak{}UPDATE", "data":~\{"team\_id":~5, "team\_name":~"Rong~Bay", "members":~[\{"slot":~0, "user\_id":~1, "username":~"son", "is\_captain":~true, "online":~true\}]\}\} \\
 \midrule
 
 \normalfont Bị xóa khỏi đội \newline \cmd{KICKED} &
+\textit{Gửi cho người bị xóa. Các thành viên còn lại nhận \cmd{TEAM\_UPDATE}.}\newline
 \{"type":~"evt", "evt":~"KICKED", "data":~\{"team\_id":~5, "by":~\{"user\_id":~1, "username":~"son"\}\}\} \\
 \midrule
 
 \normalfont Đội bị xóa \newline \cmd{TEAM\_DELETED} &
+\textit{Gửi cho mọi thành viên trừ đội trưởng.}\newline
 \{"type":~"evt", "evt":~"TEAM\_\allowbreak{}DELETED", "data":~\{"team\_id":~5, "by":~\{"user\_id":~1, "username":~"son"\}\}\} \\
 \midrule
 
@@ -400,12 +408,12 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 \midrule
 
 \normalfont Kết quả thách đấu \newline \cmd{CHALLENGE\_RESULT} &
-\{"type":~"evt", "evt":~"CHALLENGE\_\allowbreak{}RESULT", "data":~\{"team\_id":~8, "accepted":~true\}\} \\
+\{"type":~"evt", "evt":~"CHALLENGE\_\allowbreak{}RESULT", "data":~\{"team\_id":~8, "team\_name":~"Sao~Bang", "accepted":~true\}\} \\
 \midrule
 
 \normalfont Thách đấu bị hủy \newline \cmd{CHALLENGE\_CANCELLED} &
 \textit{\cmd{team\_id} là ID của đội bên kia đối với người nhận.}\newline
-\{"type":~"evt", "evt":~"CHALLENGE\_\allowbreak{}CANCELLED", "data":~\{"team\_id":~5\}\} \\
+\{"type":~"evt", "evt":~"CHALLENGE\_\allowbreak{}CANCELLED", "data":~\{"team\_id":~5, "team\_name":~"Rong~Bay"\}\} \\
 \midrule
 
 \normalfont Bắt đầu trận \newline \cmd{MATCH\_START} &
@@ -426,6 +434,7 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 \midrule
 
 \normalfont Cập nhật trận \newline \cmd{MATCH\_UPDATE} \newline \cmd{action}=\cmd{REPAIR} &
+\textit{\cmd{hp} là số HP thực sự được hồi.}\newline
 \{"type":~"evt", "evt":~"MATCH\_\allowbreak{}UPDATE", "data":~\{"action":~"REPAIR", "player":~\{"user\_id":~1, "username":~"son"\}, "hp":~150, "state":~\{...\}\}\} \\
 \midrule
 
@@ -434,6 +443,7 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 \midrule
 
 \normalfont Cập nhật trận \newline \cmd{MATCH\_UPDATE} \newline \cmd{action}=\cmd{ATTACK} &
+\textit{\cmd{damage} là tổng sát thương bắn ra. \cmd{armor\_lost} + \cmd{hp\_lost} là phần thực sự bị trừ, nhỏ hơn \cmd{damage} khi bắn quá số giáp và HP còn lại.}\newline
 \{"type":~"evt", "evt":~"MATCH\_\allowbreak{}UPDATE", "data":~\{"action":~"ATTACK", "attacker":~\{"user\_id":~1, "username":~"son"\}, "target":~\{"user\_id":~4, "username":~"minh"\}, "indexes":~[1, 2], "missiles":~1, "damage":~1000, "armor\_lost":~500, "hp\_lost":~500, "destroyed":~false, "state":~\{...\}\}\} \\
 \midrule
 
@@ -454,6 +464,7 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 \midrule
 
 \normalfont Kết thúc trận \newline \cmd{MATCH\_END} &
+\textit{\cmd{damage\_dealt} là tổng \cmd{armor\_lost} + \cmd{hp\_lost} người chơi đã gây ra.}\newline
 \{"type":~"evt", "evt":~"MATCH\_\allowbreak{}END", "data":~\{"winner\_team\_id":~5, "loser\_team\_id":~8, "reason":~"ELIMINATED", "turns":~12, "stats":~[\{"user\_id":~1, "username":~"son", "team\_id":~5, "survived":~true, "damage\_dealt":~1800\}], "state":~\{...\}\}\} \\
 \bottomrule
 \caption{Event message của toàn bộ event}\label{tab:events-detail}
