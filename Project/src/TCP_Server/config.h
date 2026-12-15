@@ -10,7 +10,6 @@ typedef struct {
     int    read_workers;        /* số luồng thread pool */
     int    job_queue_max;       /* hàng đợi pool đầy thì trả 9001 */
     char   accounts_path[256];
-    char   db_path[256];
     char   log_path[256];
     int    pbkdf2_iterations;
 } Config;

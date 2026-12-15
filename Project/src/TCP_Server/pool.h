@@ -8,7 +8,7 @@
 #include "protocol.h"
 
 /*
- * Thread pool (đọc DB, băm mật khẩu) + 1 luồng DB writer (ghi DB, ghi log).
+ * Thread pool (đọc tài khoản, băm mật khẩu) + 1 luồng ghi tài khoản và log.
  * Luồng chính đẩy Job vào hàng đợi; Job xong được đẩy sang hàng đợi kết quả
  * và luồng chính được đánh thức qua eventfd.
  */
@@ -17,8 +17,8 @@ typedef enum {
     JOB_VERIFY_LOGIN,     /* in: user_id (0 = không tồn tại), pw      out: ok */
     JOB_CHANGE_PASSWORD,
     JOB_HASH_NEW,         /* in: pw, iterations                         out: salt, hash */
-    /* chạy trên DB writer */
-    JOB_W_INSERT_USER,    /* in: username, salt, hash, iterations, role out: out_id */
+    /* chạy trên luồng ghi file */
+    JOB_W_INSERT_USER,    /* in: username, salt, hash, iterations       out: out_id */
     JOB_W_PASSWORD,
     JOB_W_LOG             /* in: text                      (không trả kết quả) */
 } JobType;
@@ -32,7 +32,6 @@ typedef struct Job {
 
     int64_t  user_id;
     char     username[USERNAME_MAX + 1];
-    char     role[8];
     char     pw[PASSWORD_MAX + 1];
     char     new_pw[PASSWORD_MAX + 1];
     uint8_t  previous[HASH_LEN];
@@ -54,19 +53,19 @@ int  pool_start(const Config *cfg, int *event_fd);
 /* Đẩy việc sang thread pool. Trả về -1 nếu hàng đợi đầy (server quá tải). */
 int  pool_submit_read(Job *job);
 
-/* Đẩy việc sang DB writer (giữ đúng thứ tự FIFO). */
+/* Đẩy việc sang luồng ghi file (giữ đúng thứ tự FIFO). */
 void pool_submit_write(Job *job);
 
 /* Lấy toàn bộ Job đã xong (danh sách nối qua ->next). */
 Job *pool_take_results(void);
 
-/* 1 nếu ghi DB đã lỗi liên tục và server chuyển sang chế độ chỉ đọc. */
+/* 1 nếu ghi file đã lỗi liên tục và server chuyển sang chế độ chỉ đọc. */
 int  pool_readonly(void);
 
 /* 1 nếu các luồng đang chạy (log chỉ được ghi khi đó). */
 int  pool_running(void);
 
-/* Dừng: bỏ việc đọc còn treo, chờ DB writer ghi hết hàng đợi. */
+/* Dừng: bỏ việc đọc còn treo, chờ luồng ghi file ghi hết hàng đợi. */
 void pool_stop(void);
 
 Job *job_new(JobType type);

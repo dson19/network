@@ -48,7 +48,7 @@ void  conn_set_busy(Conn *c, int busy);
 /* Kết nối có fd và id này, NULL nếu đã đóng. */
 Conn *conn_find(int fd, uint64_t id);
 
-/* Chạy server tới khi nhận SIGINT/SIGTERM. port_file có thể NULL. */
-int   loop_run(const Config *cfg, const char *port_file);
+/* Chạy server tới khi nhận SIGINT/SIGTERM. */
+int   loop_run(const Config *cfg);
 
 #endif

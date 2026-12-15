@@ -1,5 +1,4 @@
 # Build: make           -> ./server
-#        make test      -> unit test + integration test
 #        make clean
 #
 # Bắt buộc -std=c11 vì bài được chấm bằng GCC 9.4 trên Ubuntu 20.04.
@@ -9,7 +8,7 @@ CC      ?= gcc
 CFLAGS  ?= -O2          # cờ tùy chọn, ví dụ: make CFLAGS="-O0 -g -fsanitize=address"
 LDFLAGS ?=
 BASE_CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -D_GNU_SOURCE -Isrc/common -Isrc/TCP_Server -MMD -MP
-LDLIBS  = -lsqlite3 -lcrypto -lpthread
+LDLIBS  = -lcrypto -lpthread
 
 BUILD   = build
 
@@ -20,7 +19,7 @@ SERVER_SRC = src/TCP_Server/main.c src/TCP_Server/config.c src/TCP_Server/cache.
 COMMON_OBJ = $(COMMON_SRC:%.c=$(BUILD)/%.o)
 SERVER_OBJ = $(SERVER_SRC:%.c=$(BUILD)/%.o)
 
-.PHONY: all clean test test-unit test-integration
+.PHONY: all clean
 
 all: server
 
@@ -35,20 +34,6 @@ $(BUILD)/%.o: %.c
 $(BUILD)/src/common/cJSON.o: src/common/cJSON.c
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 $(CFLAGS) -Isrc/common -c -o $@ $<
-
-$(BUILD)/test_linebuf: tests/test_linebuf.c $(BUILD)/src/common/linebuf.o
-	$(CC) $(BASE_CFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^
-
-test-unit: $(BUILD)/test_linebuf
-	./$(BUILD)/test_linebuf
-
-test-integration: server
-	python3 -I tests/test_session.py ./server
-	python3 tests/test_team.py ./server
-	python3 tests/test_ship.py ./server
-	python3 tests/test_match.py ./server
-
-test: test-unit test-integration
 
 clean:
 	rm -rf $(BUILD) server

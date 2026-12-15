@@ -40,7 +40,6 @@ Tài liệu này đi kèm [SPEC.md](SPEC.md) (luật chơi) và [DESIGN.md](DESI
 - Thêm trường mới không làm hỏng code cũ: bên nhận chỉ cần bỏ qua những trường nó không biết.
 - Chuỗi chứa ký tự đặc biệt (dấu cách, `|`, `"`, tiếng Việt UTF-8 trong câu hỏi) được JSON tự escape, nên không phải tự viết quy tắc escape.
 - cJSON chỉ có 1 file `.c` và 1 file `.h`, giấy phép MIT, nhúng thẳng vào project, không phải cài thư viện.
-- Đánh đổi: test bằng `nc` phải gõ JSON dài. Khắc phục bằng cách lưu sẵn kịch bản test thành file, hoặc dùng tool test nhỏ.
 
 ### 1.3. Truyền dòng (framing): mỗi message 1 dòng, kết thúc bằng `\r\n`
 

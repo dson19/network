@@ -23,4 +23,4 @@ Bản mẫu thực hiện 17 chức năng (29 điểm) của `report/report.tex`
 
 ## Phạm vi hàm
 
-Dùng cấu trúc, mảng, danh sách liên kết của bài 1, TCP và luồng của bài 4–5, poll với timeout và I/O không chặn của bài 6–7. Không thêm thư viện hay cơ chế mạng mới. Dùng đồng hồ hệ thống để tính hạn vì poll chỉ trả số mô tả sẵn sàng. Giữ cJSON cho giao thức, Qt Quick cho giao diện và hàm băm hiện có cho mật khẩu. Đây là các phần báo cáo yêu cầu mà ví dụ socket trong bài giảng không cung cấp. Các hàm chuỗi chuẩn C phục vụ so sánh và sao chép trường dữ liệu. Python chỉ dùng cho kiểm thử như bộ test có sẵn.
+Dùng cấu trúc, mảng, danh sách liên kết của bài 1, TCP và luồng của bài 4–5, poll với timeout và I/O không chặn của bài 6–7. Không thêm thư viện hay cơ chế mạng mới. Dùng đồng hồ hệ thống để tính hạn vì poll chỉ trả số mô tả sẵn sàng. Giữ cJSON cho giao thức, Qt Quick cho giao diện và hàm băm hiện có cho mật khẩu. Đây là các phần báo cáo yêu cầu mà ví dụ socket trong bài giảng không cung cấp. Các hàm chuỗi chuẩn C phục vụ so sánh và sao chép trường dữ liệu.

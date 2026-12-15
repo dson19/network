@@ -9,11 +9,11 @@ struct Conn;
 
 
 /*
- * Tài khoản nạp từ DB lên RAM, tồn tại cả khi offline.
- * Không giữ hash mật khẩu: chỉ đọc từ DB khi cần kiểm tra.
+ * Tài khoản nạp từ file lên RAM, tồn tại cả khi offline.
+ * Không giữ hash mật khẩu: worker lấy từ danh sách Account trong RAM khi cần kiểm tra.
  */
 typedef struct User {
-    int64_t       id;                     /* 0 khi đang chờ DB cấp (REGISTER) */
+    int64_t       id;                     /* 0 khi đang chờ cấp (REGISTER) */
     char          username[USERNAME_MAX + 1];
     int           locked;
     int           pending;                /* 1: tên đang được giữ chỗ cho REGISTER */

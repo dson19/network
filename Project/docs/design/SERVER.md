@@ -16,7 +16,7 @@ Project/
 ├── server.conf              cấu hình mặc định
 ├── data/
 │   └── questions.txt        câu hỏi soạn sẵn
-├── src/common/              dùng chung cho server, client và test
+├── src/common/              dùng chung cho server và client
 │   ├── cJSON.c, cJSON.h     thư viện JSON (MIT), nhúng nguyên file
 │   ├── protocol.h           tên lệnh, tên event, mã kết quả, giới hạn
 │   ├── linebuf.c/.h         tách dòng từ luồng byte TCP
@@ -38,15 +38,13 @@ Project/
 │   ├── pool.c/.h            thread pool đọc + DB writer + eventfd
 │   ├── storage.c/.h         toàn bộ SQL
 │   ├── auth.c/.h            PBKDF2, salt, so sánh hash thời gian hằng
-│   ├── rng.c/.h             số ngẫu nhiên có seed (để test lặp lại được)
+│   ├── rng.c/.h             số ngẫu nhiên có seed
 │   └── log.c/.h             ghi log qua pool
 ├── src/TCP_Client/          xem CLIENT.md
-├── tests/                   unit test, integration test, load test
 └── docs/design/
 ```
 
 `match.c` không biết gì về socket hay JSON. Nó chỉ nhận vào `Match *` và một hành động, rồi trả về kết quả. Nhờ vậy:
-- Unit test luật chơi không cần mở mạng.
 - Sau này có thể chia các trận ra nhiều luồng mà không phải viết lại luật chơi.
 
 ---
@@ -208,24 +206,19 @@ max_chest_time_s     = 120
 max_start_coin       = 100000
 forfeit_timeout_s    = 120
 chest_weights        = 60,30,10   # đồng, bạc, vàng (%)
-
-# --- Kiểm thử ---
-rng_seed          = 0          # 0 = ngẫu nhiên theo thời gian; khác 0 = lặp lại được
 ```
 
 - **Đọc cấu hình ở đâu:** mặc định là `server.conf` trong thư mục hiện tại. Đổi bằng `./server -c <file>`.
 - **Giá trị không hợp lệ** (sai kiểu, ngoài khoảng, `min > max`): báo lỗi kèm số dòng rồi thoát, **không** tự đoán giá trị.
-- **`rng_seed` và các khóa `min_*`:** tồn tại để test chạy nhanh và lặp lại được. Ví dụ file cấu hình cho test đặt `min_turn_time_s = 1` và `rng_seed = 42`.
 
 ### Tham số dòng lệnh
 
 | Tham số | Ý nghĩa |
 |---|---|
 | `-c <file>` | Dùng file cấu hình khác |
-| `-p <port>` | Ghi đè `port` (test dùng `-p 0` để hệ điều hành tự chọn port trống) |
+| `-p <port>` | Ghi đè `port` |
 | `--create-admin <username>` | Tạo hoặc nâng quyền admin rồi thoát (DATABASE.md mục 4) |
 | `--import-questions <file>` | Nạp thêm câu hỏi rồi thoát (DATABASE.md mục 5) |
-| `--port-file <file>` | Sau khi `listen` xong, ghi port thực tế ra file. Test đọc file này để biết kết nối vào đâu |
 
 ---
 
@@ -299,7 +292,7 @@ LDLIBS  = -lsqlite3 -lcrypto -lpthread
 - **`-std=c11` là bắt buộc** cho mọi file C (server, `common/`, `TCP_Client/net.c`), vì bài được chấm bằng GCC 9.4 trên Ubuntu 20.04.
 - **Client:** phần C++ build bằng `qmake` với `CONFIG += c++17`; `net.c` và `common/linebuf.c` được thêm vào `client.pro` và vẫn biên dịch bằng `gcc -std=c11`. Makefile gốc gọi `qmake && make` trong `client/`.
 - **`-D_GNU_SOURCE`:** với `-std=c11`, glibc ẩn bớt các hàm POSIX và Linux (`accept4`, `pipe2`, `strdup`, `getline`, ...). `_GNU_SOURCE` bao gồm luôn `_POSIX_C_SOURCE=200809L`.
-- **Bản debug và bản test** thêm `-O0 -g -fsanitize=address,undefined`. Kiểm tra race condition giữa luồng chính và pool dùng `-fsanitize=thread`, chạy bằng GCC trên máy (GCC 9 trong môi trường Ubuntu 20.04 không link được TSan).
+- **Bản debug** thêm `-O0 -g -fsanitize=address,undefined`. Kiểm tra race condition giữa luồng chính và pool dùng `-fsanitize=thread`, chạy bằng GCC trên máy (GCC 9 trong môi trường Ubuntu 20.04 không link được TSan).
 
 ### 6.3. Make target
 
@@ -307,10 +300,5 @@ LDLIBS  = -lsqlite3 -lcrypto -lpthread
 |---|---|
 | `make` | Build `server` và `client` |
 | `make server` / `make client` | Build riêng từng cái |
-| `make test` | Build bản test rồi chạy unit test + integration test |
-| `make test-unit` / `make test-integration` | Chạy riêng từng loại |
-| `make test-load` | Chạy load test (không nằm trong `make test` vì lâu) |
-| `make tsan` | Build và chạy integration test với ThreadSanitizer |
-| `make check-ubuntu20` | Build và chạy `make test` trong môi trường Ubuntu 20.04 |
 | `make diagrams` | Render lại ảnh PNG cho các sơ đồ |
 | `make clean` | Xóa file build |

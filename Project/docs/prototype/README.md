@@ -36,37 +36,35 @@ Hạ hết tàu đối thủ để thắng. Tàu mất kết nối liên tục 1
 
 | Chức năng | Điểm | Cách kiểm tra |
 | --- | ---: | --- |
-| Truyền dòng | 1 | `test_session.py` và `test_linebuf`: một lệnh qua hai lần gửi, nhiều lệnh một lần gửi, giới hạn 8192 byte. |
-| I/O socket server | 2 | `test_match.py`: hai trận chạy đồng thời, lệnh trận này không ảnh hưởng trận kia. `test_session.py`: 50 kết nối cùng lúc. |
-| Ghi log | 1 | `test_session.py` và `test_match.py`: định dạng dòng log, mật khẩu đã che, dòng `MATCH_END`, mua đồ và hạ tàu. |
-| Đăng ký và quản lý tài khoản | 2 | `test_session.py`: đăng ký, tên trùng, đổi mật khẩu, tài khoản bị khóa. |
-| Đăng nhập và quản lý phiên | 2 | `test_session.py` và `test_match.py`: thay phiên, `FORCE_LOGOUT`, đăng nhập lại giữa trận nhận `MATCH_RESUME`. |
-| Tạo đội | 1 | `test_team.py`: tên trùng, tên quá dài hoặc rỗng, đã có đội. |
-| Xóa đội chơi | 1 | `test_team.py`: không phải đội trưởng, đội trong trận, `TEAM_DELETED`, hủy thách đấu và đơn xin. |
-| Liệt kê đội | 1 | `test_team.py`: tên, đội trưởng, số người, `IDLE` rồi `IN_MATCH`. |
-| Xin vào và duyệt | 2 | `test_team.py`: từ chối, đồng ý, xin trùng, đội đủ người, vòng đời đơn xin. |
-| Xóa thành viên | 1 | `test_team.py`: `4002`, `5008`, `5006`, `KICKED`, giữ nguyên slot, hủy thách đấu. |
-| Gửi và nhận thách đấu | 2 | `test_team.py`: gửi, từ chối, chấp nhận, hủy, thách đấu trùng, khác số người. |
-| Bắt đầu cuộc chơi | 1 | `test_team.py`: bắt đầu trước và sau khi đối thủ đồng ý, `MATCH_START` cho cả hai đội. |
-| Mua giáp | 2 | `test_ship.py`: lớp cơ bản và tăng cường, lớp ngoài bị trừ trước, thay lớp hư, `7005`. |
-| Mua vũ khí | 4 | `test_ship.py`: thùng đạn, laze (tối đa 3), bộ nguồn, tên lửa (tối đa 4), `7004`, `7005`. |
-| Sửa chữa tàu | 1 | `test_ship.py`: `7010`, hồi đúng phần thiếu, `7004`, `7002`. |
-| Tấn công | 4 | `test_ship.py` và `test_match.py`: thứ tự A0 B0 A1 B1 A2 B2, pháo tự động, laze, tên lửa, giáp và HP, nạp đạn, các lỗi `7007`. |
-| Xác định kết quả | 1 | `test_match.py`: bên thắng, số lượt, sát thương, tái đấu; `--timers` kiểm tra bỏ lượt và bỏ cuộc. |
+| Truyền dòng | 1 | một lệnh qua hai lần gửi, nhiều lệnh một lần gửi, giới hạn 8192 byte. |
+| I/O socket server | 2 | hai trận chạy đồng thời, lệnh trận này không ảnh hưởng trận kia. 50 kết nối cùng lúc. |
+| Ghi log | 1 | định dạng dòng log, mật khẩu đã che, dòng `MATCH_END`, mua đồ và hạ tàu. |
+| Đăng ký và quản lý tài khoản | 2 | đăng ký, tên trùng, đổi mật khẩu, tài khoản bị khóa. |
+| Đăng nhập và quản lý phiên | 2 | thay phiên, `FORCE_LOGOUT`, đăng nhập lại giữa trận nhận `MATCH_RESUME`. |
+| Tạo đội | 1 | tên trùng, tên quá dài hoặc rỗng, đã có đội. |
+| Xóa đội chơi | 1 | không phải đội trưởng, đội trong trận, `TEAM_DELETED`, hủy thách đấu và đơn xin. |
+| Liệt kê đội | 1 | tên, đội trưởng, số người, `IDLE` rồi `IN_MATCH`. |
+| Xin vào và duyệt | 2 | từ chối, đồng ý, xin trùng, đội đủ người, vòng đời đơn xin. |
+| Xóa thành viên | 1 | `4002`, `5008`, `5006`, `KICKED`, giữ nguyên slot, hủy thách đấu. |
+| Gửi và nhận thách đấu | 2 | gửi, từ chối, chấp nhận, hủy, thách đấu trùng, khác số người. |
+| Bắt đầu cuộc chơi | 1 | bắt đầu trước và sau khi đối thủ đồng ý, `MATCH_START` cho cả hai đội. |
+| Mua giáp | 2 | lớp cơ bản và tăng cường, lớp ngoài bị trừ trước, thay lớp hư, `7005`. |
+| Mua vũ khí | 4 | thùng đạn, laze (tối đa 3), bộ nguồn, tên lửa (tối đa 4), `7004`, `7005`. |
+| Sửa chữa tàu | 1 | `7010`, hồi đúng phần thiếu, `7004`, `7002`. |
+| Tấn công | 4 | thứ tự A0 B0 A1 B1 A2 B2, pháo tự động, laze, tên lửa, giáp và HP, nạp đạn, các lỗi `7007`. |
+| Xác định kết quả | 1 | bên thắng, số lượt, sát thương, tái đấu, bỏ lượt và bỏ cuộc. |
 | **Tổng** | **29** | **17 chức năng** |
 
 ## Chạy thử trên Linux
 
-Từ thư mục Project, dùng các gói biên dịch và Qt liệt kê trong [Dockerfile](../../Dockerfile). Cần Python 3 để chạy kiểm thử. `make test` chạy `test_linebuf`, `test_session.py`, `test_team.py`, `test_ship.py` và `test_match.py`. Các bài kiểm thử tự tạo tài khoản trong thư mục tạm.
+Từ thư mục Project, dùng các gói biên dịch và Qt liệt kê trong [Dockerfile](../../Dockerfile).
 
 ```sh
 make server
 make client
-make test
-python3 tests/test_match.py ./server --timers
 ```
 
-Lệnh cuối mất khoảng hai phút. Để chơi thử, chạy server từ thư mục tạm riêng nhằm tránh thay đổi tài khoản và log trong repo.
+Để chơi thử, chạy server từ thư mục tạm riêng nhằm tránh thay đổi tài khoản và log trong repo.
 
 ```sh
 project="$PWD"

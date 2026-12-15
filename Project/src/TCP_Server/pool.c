@@ -173,7 +173,7 @@ static void *worker_main(void *arg)
     return NULL;
 }
 
-/* ------------------------------ DB writer ------------------------------ */
+/* ------------------------------ luồng ghi file ------------------------------ */
 
 static void write_log_text(const char *text)
 {
@@ -197,7 +197,7 @@ static int run_write(Job *j)
     case JOB_W_PASSWORD:
         return storage_change_password(j->user_id, j->previous, j->hash, j->salt, j->iterations);
     case JOB_W_INSERT_USER:
-        return storage_user_create(j->username, j->hash, j->salt, j->iterations, j->role,
+        return storage_user_create(j->username, j->hash, j->salt, j->iterations,
                                    &j->out_id);
     default:
         return STORAGE_ERROR;
@@ -213,7 +213,7 @@ static void enter_readonly(void)
         localtime_r(&now, &tm);
         char ts[32];
         strftime(ts, sizeof ts, "%d/%m/%Y %H:%M:%S", &tm);
-        snprintf(line, sizeof line, "[%s]$SERVER$DB_READONLY database write failed 3 times\n", ts);
+        snprintf(line, sizeof line, "[%s]$SERVER$FILE_READONLY account file write failed 3 times\n", ts);
         write_log_text(line);
     }
 }

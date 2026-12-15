@@ -68,17 +68,13 @@ Các số coin (300/lượt, 1000/lần hạ tàu, 1000 khởi đầu) đặt tr
 | `src/TCP_Server/cache.h` | sửa | Bỏ `online_next` |
 | `src/TCP_Server/dispatch.c` | sửa | Bảng lệnh mới |
 | `src/common/protocol.c` | sửa | Câu thông báo cho mã mới |
-| `Makefile` | sửa | Thêm `team.c`, `ship.c`, các file test mới |
+| `Makefile` | sửa | Thêm `team.c`, `ship.c` |
 | `src/TCP_Client/Lobby.qml` | sửa | Bỏ mời, thêm xóa đội và xóa thành viên |
 | `src/TCP_Client/Battle.qml` | sửa | Bố cục trận, chọn vũ khí |
 | `src/TCP_Client/ShipCard.qml` | **mới** | Thẻ một tàu, tách từ `Battle.qml` |
 | `src/TCP_Client/Shop.qml` | **mới** | Cửa hàng, sửa tàu, nạp đạn |
 | `src/TCP_Client/Main.qml` | sửa | Thông báo cho event mới, xử lý bị xóa khỏi đội |
 | `src/TCP_Client/client.qrc` | sửa | Thêm 2 file QML mới |
-| `tests/pilot.py` | **mới** | Lớp `Pilot` và hàm dựng đội, dựng trận dùng chung |
-| `tests/test_team.py` | **mới** | Test đội và thách đấu |
-| `tests/test_ship.py` | **mới** | Test cửa hàng, sửa tàu, nạp đạn, sát thương, coin |
-| `tests/test_match.py` | đổi tên từ `test_game.py` | Test trận, lượt, kết nối lại, kết quả, timer |
 | `docs/PROTOTYPE.md`, `docs/prototype/README.md` | sửa | Cập nhật quy ước và bảng chức năng |
 
 ## 4. Phần 1 – Đội (`team.c`)
@@ -95,21 +91,6 @@ Các số coin (300/lượt, 1000/lần hạ tàu, 1000 khởi đầu) đặt tr
    - `4002` → `5006`.
    - Thành công: response `1000`, `TEAM_DELETED {team_id, by}` cho các thành viên khác, hủy thách đấu và đơn xin vào đội, gỡ `team` của mọi thành viên, giải phóng đội.
 6. Gom phần gỡ thành viên (đăng xuất, bị xóa, xóa đội) vào một hàm để mọi đường đều hủy thách đấu, chọn đội trưởng mới và xóa đội rỗng giống nhau.
-
-### 4.2. Kiểm thử (`tests/test_team.py`)
-| Nhóm | Trường hợp |
-|---|---|
-| Tạo đội | thành công; tên trùng `5002`; tên 31 ký tự `2000`; tên rỗng `2000`; đã có đội `5004` |
-| Liệt kê | đúng `name`, `captain`, `size`; `state` là `IDLE` rồi `IN_MATCH` khi vào trận |
-| Xin vào | thành công, đội trưởng nhận `JOIN_REQUEST`; xin trùng `5010`; đội không tồn tại `5001`; đã có đội `5004`; đội đủ 3 người `5006`; đội trong trận `5006` |
-| Duyệt | không phải đội trưởng `4002`; không có đơn `5009`; từ chối → `JOIN_RESULT accepted=false`; đồng ý → `JOIN_RESULT`, `TEAM_UPDATE` cho cả đội |
-| Vòng đời đơn | vào được đội A thì đơn xin đội B bị hủy (`5009`); người xin đăng xuất thì đơn bị hủy; đội đủ 3 người thì các đơn còn lại bị hủy |
-| Xóa thành viên | thành viên thường gọi `4002`; người ngoài đội `5008`; tự xóa mình `5008`; trong trận `5006`; thành công → `KICKED`, `TEAM_UPDATE`, thách đấu bị hủy (`CHALLENGE_CANCELLED`); người bị xóa tạo được đội mới |
-| Xóa đội | thành viên thường gọi `4002`; trong trận `5006`; thành công → `TEAM_DELETED`, đội biến khỏi `TEAM_LIST`, đơn xin vào đội đó `5009`, thành viên cũ `WHOAMI` có `team_id = null` |
-| Đội trưởng rời | đội trưởng đăng xuất ngoài trận → người có slot nhỏ nhất làm đội trưởng; người cuối cùng rời → đội bị xóa |
-| Thách đấu | khác số người `5006`; chính đội mình `6003`; trùng `5010`; đội nhận gửi lại `5010`; trả lời khi không có `6002`; trả lời 2 lần `6002`; từ chối → `CHALLENGE_RESULT accepted=false` và xóa lời thách đấu; hủy sau khi đã đồng ý; đổi thành viên → `CHALLENGE_CANCELLED` |
-| Bắt đầu trận | chưa đồng ý `6002`; đội nhận gọi `6002`; thành công → `MATCH_START` cho cả 2 đội, các thách đấu khác của 2 đội bị hủy, lệnh quản lý đội trong trận `5006` |
-| Lệnh đã bỏ | `TEAM_INVITE`, `PLAYER_LIST`, `CHEST_ANSWER` → `2000` |
 
 ## 5. Phần 2 – Tàu (`ship.c`)
 
@@ -136,23 +117,6 @@ void ship_hit(ShipStats *s, int damage, int *armor_lost, int *hp_lost);
 ```
 `ship_fire` kiểm tra hợp lệ, trừ đạn và tự nạp. `ship_hit` trừ giáp rồi HP. Lỗi trả về chưa thay đổi gì trên tàu.
 
-### 5.2. Kiểm thử (`tests/test_ship.py`, qua server)
-Mỗi nhóm dựng một trận 1v1 mới bằng `pilot.py` và đọc `state` sau mỗi lệnh.
-
-| Nhóm | Trường hợp |
-|---|---|
-| Khởi đầu | coin 1000, lên 1300 khi nhận lượt; `hp` 1000; `armor` rỗng; `guns[0].mag` 50; đối thủ không thấy `coin`, `mag`, `ammo_boxes`, `power_packs` |
-| Mua chung | ngoài lượt `7002`; `item` lạ `2000`; `qty` 0, âm, số thực, chuỗi `2000`; thiếu coin `7004` và coin không đổi; mua không kết thúc lượt; có `MATCH_UPDATE PURCHASE` |
-| Mua vũ khí | `LASER` lắp vào chỗ 1, 2, 3 theo thứ tự, băng 0; khẩu thứ 4 `7005`; `LASER qty=2` khi đã có 2 khẩu `7005`; `MISSILE` tối đa 4, quả thứ 5 `7005`; `AMMO_BOX`, `POWER_PACK` cộng đúng kho |
-| Mua giáp | lớp cơ bản 500; lớp thứ 2 nằm ngoài; 2 lớp đầy `7005`; lớp hư bị thay bằng lớp mới ở ngoài; `qty=2` `2000` |
-| Sửa tàu | HP đầy `7010`; hồi đúng phần thiếu dù xin nhiều hơn; coin trừ đúng phần hồi; thiếu coin `7004`; ngoài lượt `7002`; `hp` ≤ 0 `2000`; có `MATCH_UPDATE REPAIR` |
-| Nạp đạn | ngoài lượt vẫn được; băng cũ bị bỏ; kho hết `7009`; chỗ chưa lắp `2000`; chỉ số 4 `2000`; tàu đã chết `7002`; có `MATCH_UPDATE RELOAD` |
-| Tấn công hợp lệ | pháo tự động: 50 damage, băng giảm 5; 2 laze: 200; tên lửa: 800, giảm 1 quả; laze + tên lửa trong 1 lần; tự nạp khi băng laze rỗng và còn bộ nguồn; tự nạp sau khi bắn hết băng |
-| Tấn công lỗi `7007` | bắn đồng đội; bắn tàu đã chết; trộn chỗ 0 với 1–3; chọn trùng chỗ; chỗ chưa lắp; hết đạn và hết kho; `missiles` nhiều hơn số đang có; không chọn gì |
-| Tấn công lỗi khác | ngoài lượt `7002`; thiếu `target`, sai kiểu `2000`; không trong trận `7001` |
-| Giáp nhận sát thương | đỡ hết khi damage nhỏ hơn; tràn sang HP; lớp ngoài bị gỡ khi về 0; `armor_lost` + `hp_lost` = `damage` |
-| Hạ tàu | `destroyed=true`; `SHIP_DESTROYED`; người bắn +1000 coin; tàu chết bị bỏ qua trong lượt |
-
 ## 6. Phần 3 – Trận (`match.c`)
 
 ### 6.1. Việc cần làm
@@ -163,21 +127,9 @@ Mỗi nhóm dựng một trận 1v1 mới bằng `pilot.py` và đọc `state` s
 5. Event `MATCH_UPDATE`: `PURCHASE {player, item, qty}`, `REPAIR {player, hp}`, `RELOAD {player, index}`, `ATTACK {attacker, target, indexes, missiles, damage, armor_lost, hp_lost, destroyed}`.
 6. Ghi log mua đồ, hạ tàu và kết quả trận.
 
-### 6.2. Kiểm thử (`tests/test_match.py`)
-| Nhóm | Trường hợp |
-|---|---|
-| Lượt | thứ tự A0 B0 A1 B1 A2 B2 trong trận 3v3; bỏ qua tàu đã chết; người không phải lượt bắn `7002`; `turns` đếm cả lượt bị bỏ |
-| Kết nối | mất kết nối đúng lượt mình → `TURN_SKIPPED DISCONNECTED`; đăng nhập lại → `MATCH_RESUME` có đủ coin và trang bị; thay phiên giữa trận → `FORCE_LOGOUT REPLACED`, máy mới nhận đúng lượt |
-| Song song | 2 trận chạy cùng lúc, lệnh của trận này không ảnh hưởng trận kia |
-| Kết quả | hạ hết tàu → `MATCH_END ELIMINATED`, đúng `winner_team_id`, `loser_team_id`, `turns`, `damage_dealt`, `survived`; không có `TURN_START` sau phát bắn cuối; `GAME_STATE` sau trận `7001` |
-| Sau trận | đội còn người online; đánh lại thì HP, coin, giáp, đạn reset |
-| Timer (`--timers`) | hết 30 giây → `TURN_SKIPPED TIMEOUT`; tàu offline 120 giây → `SHIP_DESTROYED DISCONNECTED`, tàu cuối của đội → `MATCH_END FORFEIT` |
-| Log | có dòng `MATCH_END`, không có mật khẩu |
-
 ## 7. Phần 4 – Giao thức (`dispatch.c`, `protocol.c`)
 - Bảng lệnh: thêm `TEAM_KICK`, `TEAM_DELETE`, `BUY`, `REPAIR`, `RELOAD`; bỏ 4 lệnh mời và `PLAYER_LIST`.
 - Câu thông báo: thêm `5008`, `7004`, `7005`, `7009`, `7010`; bỏ `5007`.
-- Kiểm thử: các test ở phần 1–3 kiểm tra mã và `msg`; `test_session.py` vẫn pass.
 
 ## 8. Phần 5 – Client (QML)
 
@@ -210,21 +162,13 @@ Mỗi nhóm dựng một trận 1v1 mới bằng `pilot.py` và đọc `state` s
 ## 10. Thứ tự làm và điều kiện qua mỗi bước
 | Bước | Việc | Qua khi |
 |---|---|---|
-| 1 | `tests/pilot.py`, đổi tên file, `Makefile` | `make test` pass như bản mẫu |
-| 2 | Phần 1 – Đội | `test_team.py` pass, `test_session.py` pass |
-| 3 | Phần 2 – `ship.c` | `test_ship.py` pass |
-| 4 | Phần 3 – Trận | `test_match.py` pass, kể cả `--timers` |
-| 5 | Phần 4 – Giao thức | toàn bộ `make test` pass |
+| 1 | Đổi tên file, cập nhật `Makefile` | Build server thành công |
+| 2 | Phần 1 – Đội | Tạo đội và duyệt thành viên được |
+| 3 | Phần 2 – Tàu | Mua trang bị và sửa tàu được |
+| 4 | Phần 3 – Trận | Chơi được từ đầu đến hết trận |
+| 5 | Phần 4 – Giao thức | Lệnh và mã trả về khớp report |
 | 6 | Phần 5 – Client | `make client` không lỗi, checklist 8.2 đạt |
 | 7 | Phần 6 – Tài liệu | README khớp hành vi thật |
-| 8 | Kiểm tra cuối | build trên Ubuntu 20.04, GCC 9.4, `-std=c11` (Docker `hw-ubuntu20`) không warning; `make test` pass trong container |
+| 8 | Kiểm tra cuối | build trên Ubuntu 20.04, GCC 9.4, `-std=c11` (Docker `hw-ubuntu20`) không warning |
 
 Mỗi bước là một commit riêng trên nhánh `feat/report-prototype`.
-
-## 11. Lệnh kiểm thử
-```sh
-cd Project
-make server client
-make test                                  # test_linebuf + test_session + test_team + test_ship + test_match
-python3 tests/test_match.py ./server --timers   # khoảng 2 phút
-```

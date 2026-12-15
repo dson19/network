@@ -4,8 +4,8 @@
  * Phiên = cặp con trỏ conn->user và user->conn. Mỗi tài khoản chỉ có 1 phiên:
  * đăng nhập ở kết nối mới thì kết nối cũ nhận FORCE_LOGOUT (REPLACED) và bị đóng.
  *
- * Việc chậm (băm mật khẩu, đọc DB) chạy trên thread pool; việc ghi DB chạy
- * trên DB writer. Trong lúc chờ, kết nối ở trạng thái busy nên các request
+ * Việc chậm (băm mật khẩu, đọc tài khoản) chạy trên thread pool; việc ghi file chạy
+ * trên luồng ghi file. Trong lúc chờ, kết nối ở trạng thái busy nên các request
  * sau của nó nằm chờ trong buffer nhận, giữ đúng thứ tự.
  */
 #include "session.h"
@@ -79,12 +79,11 @@ void session_force_logout(Conn *c, const char *reason)
     detach(c);
 }
 
-/* ------------------------------ nạp từ DB ------------------------------ */
+/* ------------------------------ nạp từ file ------------------------------ */
 
-static void load_one(int64_t id, const char *username, const char *role, int locked, void *arg)
+static void load_one(int64_t id, const char *username, int locked, void *arg)
 {
     int *count = arg;
-    (void)role;
     if (cache_add(id, username, locked))
         (*count)++;
 }
@@ -255,7 +254,7 @@ static void finish_login(Conn *c, Job *j)
     }
 }
 
-/* REGISTER bước 2: đã băm xong, chuyển sang DB writer để INSERT. */
+/* REGISTER bước 2: đã băm xong, chuyển sang luồng ghi file để lưu tài khoản. */
 static void register_hashed(Conn *c, Job *j)
 {
     User *u = cache_find(j->username);
@@ -271,11 +270,10 @@ static void register_hashed(Conn *c, Job *j)
     }
     /* Kể cả khi client đã ngắt kết nối, vẫn tạo tài khoản cho trọn vẹn. */
     j->type = JOB_W_INSERT_USER;
-    copy_str(j->role, sizeof j->role, "PLAYER");
     pool_submit_write(j);
 }
 
-/* REGISTER bước 3: DB đã cấp id. */
+/* REGISTER bước 3: đã cấp id. */
 static void register_inserted(Conn *c, Job *j)
 {
     User *u = cache_find(j->username);

@@ -268,7 +268,7 @@ static void on_accept(int lfd)
 
 /* ------------------------------ khởi động ------------------------------ */
 
-static int open_listener(const Config *cfg, const char *port_file)
+static int open_listener(const Config *cfg)
 {
     int fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) {
@@ -299,13 +299,6 @@ static int open_listener(const Config *cfg, const char *port_file)
     fflush(stdout);
     log_server("START port=%d", port);
 
-    if (port_file) {
-        FILE *f = fopen(port_file, "w");
-        if (f) {
-            fprintf(f, "%d\n", port);
-            fclose(f);
-        }
-    }
     return fd;
 }
 
@@ -336,7 +329,7 @@ static void shutdown_all(int sig)
     free_dead();
 }
 
-int loop_run(const Config *cfg, const char *port_file)
+int loop_run(const Config *cfg)
 {
     g_cfg = cfg;
 
@@ -355,7 +348,7 @@ int loop_run(const Config *cfg, const char *port_file)
         return -1;
     }
 
-    int lfd = open_listener(cfg, port_file);
+    int lfd = open_listener(cfg);
     if (lfd < 0) {
         pool_stop();
         close(sfd);
@@ -434,7 +427,7 @@ int loop_run(const Config *cfg, const char *port_file)
     close(lfd);
     shutdown_all(sig);
     team_clear();
-    pool_stop();                           /* chờ DB writer ghi hết */
+    pool_stop();                           /* chờ luồng ghi file ghi hết */
     if (g_reserve_fd >= 0)
         close(g_reserve_fd);
     close(sfd);
