@@ -171,7 +171,7 @@ Mỗi nhóm dựng một trận 1v1 mới bằng `pilot.py` và đọc `state` s
 | Song song | 2 trận chạy cùng lúc, lệnh của trận này không ảnh hưởng trận kia |
 | Kết quả | hạ hết tàu → `MATCH_END ELIMINATED`, đúng `winner_team_id`, `loser_team_id`, `turns`, `damage_dealt`, `survived`; không có `TURN_START` sau phát bắn cuối; `GAME_STATE` sau trận `7001` |
 | Sau trận | đội còn người online; đánh lại thì HP, coin, giáp, đạn reset |
-| Timer (`--timers`) | hết 30 giây → `TURN_SKIPPED TIMEOUT`; đội không còn tàu sống online 120 giây → `MATCH_END FORFEIT` |
+| Timer (`--timers`) | hết 30 giây → `TURN_SKIPPED TIMEOUT`; tàu offline 120 giây → `SHIP_DESTROYED DISCONNECTED`, tàu cuối của đội → `MATCH_END FORFEIT` |
 | Log | có dòng `MATCH_END`, không có mật khẩu |
 
 ## 7. Phần 4 – Giao thức (`dispatch.c`, `protocol.c`)

@@ -17,7 +17,7 @@ Bản mẫu thực hiện 17 chức năng (29 điểm) của `report/report.tex`
 | `ATTACK` thiếu `indexes` hoặc `missiles`. | Cả hai không bắt buộc (mặc định `[]` và `0`) nhưng phải chọn ít nhất một phần, nếu không là `7007`. Sai kiểu là `2000`. Thứ tự: `2000`, `7002`, `7007`. |
 | Khẩu được chọn hết đạn. | Nếu kho còn thì tự nạp rồi bắn. Kho cũng hết là `7007`. Sau khi bắn mà băng về 0 thì tự nạp nếu kho còn. |
 | Thứ tự trừ sát thương và `damage_dealt`. | Gộp tổng sát thương một lần bắn, trừ lớp giáp ngoài trước, lớp về 0 thì gỡ, phần dư trừ HP. `damage_dealt` trong `MATCH_END` là phần sát thương thực sự gây ra (`armor_lost` cộng `hp_lost`). Trường `damage` của event là sát thương danh nghĩa của lần bắn. |
-| Đội không còn tàu sống online. | Tính 120 giây từ khi hết tàu sống online của đội. Đội hết hạn trước thua, nếu trùng mốc thì đội gửi thua. Tàu offline vẫn là mục tiêu. Khi không ai có thể bắn, chờ kết nối lại hoặc bỏ cuộc. |
+| Tàu sống mất kết nối. | Tính 120 giây riêng cho từng tàu; hết hạn thì tàu bị loại (`SHIP_DESTROYED`, reason `DISCONNECTED`), không ai được coin. Tàu cuối cùng của đội bị loại như vậy thì `MATCH_END FORFEIT`. Trước đó tàu offline vẫn là mục tiêu. |
 | Ví dụ `state` không đầy đủ. | `turn.player` là người đang bắn, `deadline_ms` là thời điểm Unix theo mili giây. `turn` bằng `null` khi chưa có lượt. `guns` có 4 phần tử: `{"type":"AUTO"\|"LASER"}` hoặc `null`. Chỉ đồng đội thấy `coin`, `mag`, `ammo_boxes`, `power_packs`. `turns` đếm các lượt đã bắt đầu, kể cả lượt bị bỏ qua. |
 | Danh sách không có phân trang dù giới hạn 8192 byte. | Giữ giới hạn và trả `9001` nếu toàn bộ phản hồi quá lớn. Bản mẫu dành cho nhóm nhỏ. |
 

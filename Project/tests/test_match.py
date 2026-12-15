@@ -2,7 +2,7 @@
 """Integration test: match lifecycle, turns, reconnect, results, rematch, timers and log.
 
 Chạy:  python3 tests/test_match.py ./server           (nhanh)
-       python3 tests/test_match.py ./server --timers  (khoảng 2 phút: hết giờ lượt, bỏ cuộc)
+       python3 tests/test_match.py ./server --timers  (khoảng 2 phút: hết giờ lượt, offline 120 s)
 """
 import sys
 import time
@@ -153,13 +153,30 @@ def group_result(port):
 def timers(port):
     section("timers (about 2 minutes)")
     a, b, red, blue = duel(port, "tm")
+    A, B, red2, blue2 = team_match(port, 2)
     b.close()
+    B[1].close()
     ev = a.try_event("MATCH_UPDATE", "TURN_SKIPPED", timeout=40)
     check("30 s without acting -> TURN_SKIPPED TIMEOUT",
           ev and ev["reason"] == "TIMEOUT" and ev["player"]["user_id"] == a.id, ev)
-    end = a.try_event("MATCH_END", timeout=130)
-    check("no online ship for 120 s -> MATCH_END FORFEIT, a wins",
+    gone = a.try_event("MATCH_UPDATE", "SHIP_DESTROYED", timeout=130)
+    check("offline for 120 s -> SHIP_DESTROYED DISCONNECTED",
+          gone and gone["reason"] == "DISCONNECTED" and gone["player"]["user_id"] == b.id, gone)
+    end = a.try_event("MATCH_END", timeout=5)
+    check("last ship of a team lost that way -> MATCH_END FORFEIT, a wins",
           end and end["reason"] == "FORFEIT" and end["winner_team_id"] == red, end)
+
+    gone = A[0].try_event("MATCH_UPDATE", "SHIP_DESTROYED", timeout=10)
+    check("2v2: the offline ship is destroyed while its teammate is online",
+          gone and gone["reason"] == "DISCONNECTED" and gone["player"]["user_id"] == B[1].id, gone)
+    A[0].drain()
+    check("2v2: the match goes on", not A[0].seen("MATCH_END") and A[0].ship(B[1])["alive"] is False)
+    back = Pilot(port, B[1].name, new=False)
+    resume = back.event("MATCH_RESUME")
+    check("logging back in after that resumes the match with a dead ship",
+          resume and [s for t in resume["state"]["teams"] for s in t["ships"]
+                      if s["user_id"] == back.id][0]["alive"] is False, resume)
+    check("a dead ship cannot act -> 7002", back.code("BUY", item="AMMO_BOX", qty=1) == 7002)
 
 
 def check_log():

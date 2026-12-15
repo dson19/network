@@ -132,7 +132,8 @@ Sửa tàu (lệnh \cmd{REPAIR}) & 1/HP & -- & Tối đa 1000 HP; tàu đã ch�
   \item Thứ tự lượt A0 $\rightarrow$ B0 $\rightarrow$ A1 $\rightarrow$ B1 $\rightarrow$ A2 $\rightarrow$ B2 (A là đội gửi thách đấu, B là đội chấp nhận, số là slot), bỏ qua slot trống và tàu đã chết. Người đang tới lượt được mua đồ, sửa tàu và tấn công. Tấn công thành công thì chuyển lượt. Người chơi được nạp đạn cả trong và ngoài lượt.
   \item Hết giờ lượt hoặc mất kết nối thì bị bỏ qua lượt.
   \item Khi bắt đầu lượt, server cộng 300 coin cho người nhận lượt, bắt đầu đồng hồ 30 giây và gửi \cmd{TURN\_START} cho cả hai đội. Nếu không còn tàu sống nào đang kết nối, server chờ đến khi có người kết nối lại.
-  \item Đội bị hạ hết tàu thì thua. Đội không còn tàu sống nào đang kết nối liên tục 120 giây thì thua do bỏ cuộc.
+  \item Tàu còn sống mà mất kết nối liên tục 120 giây thì bị loại như bị bắn hạ (không ai được thưởng coin). Kết nối lại trước đó thì chơi tiếp bình thường.
+  \item Đội bị hạ hết tàu thì thua. Nếu tàu cuối cùng bị loại do mất kết nối thì đội thua do bỏ cuộc.
 \end{itemize}
 
 % =====================================================================
@@ -460,11 +461,12 @@ Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lư�
 \midrule
 
 \normalfont Cập nhật trận \newline \cmd{MATCH\_UPDATE} \newline \cmd{action}=\cmd{SHIP\_DESTROYED} &
+\textit{\cmd{reason} là \cmd{ATTACK} khi bị bắn hạ, \cmd{DISCONNECTED} khi mất kết nối liên tục 120 giây.}\newline
 \{"type":~"evt", "evt":~"MATCH\_\allowbreak{}UPDATE", "data":~\{"action":~"SHIP\_\allowbreak{}DESTROYED", "player":~\{"user\_id":~4, "username":~"minh"\}, "reason":~"ATTACK", "state":~\{...\}\}\} \\
 \midrule
 
 \normalfont Kết thúc trận \newline \cmd{MATCH\_END} &
-\textit{\cmd{damage\_dealt} là tổng \cmd{armor\_lost} + \cmd{hp\_lost} người chơi đã gây ra.}\newline
+\textit{\cmd{reason} là \cmd{ELIMINATED} khi đội thua bị bắn hạ hết, \cmd{FORFEIT} khi tàu cuối cùng của đội thua bị loại do mất kết nối. \cmd{damage\_dealt} là tổng \cmd{armor\_lost} + \cmd{hp\_lost} người chơi đã gây ra.}\newline
 \{"type":~"evt", "evt":~"MATCH\_\allowbreak{}END", "data":~\{"winner\_team\_id":~5, "loser\_team\_id":~8, "reason":~"ELIMINATED", "turns":~12, "stats":~[\{"user\_id":~1, "username":~"son", "team\_id":~5, "survived":~true, "damage\_dealt":~1800\}], "state":~\{...\}\}\} \\
 \bottomrule
 \caption{Event message của toàn bộ event}\label{tab:events-detail}
@@ -505,7 +507,7 @@ Dữ liệu nhận được nằm trong buffer nhận của kết nối cho tớ
   \coordinate (bot) at ($(lis.south)+(0,-11mm)$);
   \foreach \n in {lis,in,out,err,res} \draw[thick] (\n.south) -- (\n.south |- bot);
   \draw[thick] (bot -| lis.south) -- (bot -| res.south);
-  \node[box, below=6mm of bot -| each, font=\small\bfseries] (timer) {Xử lý các mốc đã hết giờ\\[-1pt]\normalfont\footnotesize(lượt, bỏ cuộc)};
+  \node[box, below=6mm of bot -| each, font=\small\bfseries] (timer) {Xử lý các mốc đã hết giờ\\[-1pt]\normalfont\footnotesize(lượt, tàu offline)};
   \draw[arr] (bot -| timer.north) -- (timer.north);
   \draw[arr] (timer.west) -- ++(-7.4cm,0) |- (wait.west);
   \draw[arr] (wait) -- (each);
@@ -590,7 +592,7 @@ Server phát hiện kết nối đã đóng hoặc lỗi qua kết quả của \
 
 Phiên kết thúc khi client đăng xuất hoặc đóng kết nối, mất mạng, gửi message quá dài, nhận quá chậm làm buffer gửi vượt 256 KB, bị thay phiên hoặc server tắt. Hai trường hợp cuối, client nhận \cmd{FORCE\_LOGOUT} (\cmd{REPLACED} hoặc \cmd{SHUTDOWN}) trước khi kết nối bị đóng và không tự kết nối lại; các trường hợp mất kết nối khác thì client tự kết nối lại và gửi lại \cmd{LOGIN}.
 
-Sau khi hủy phiên, server hủy các lời xin vào của người chơi. Nếu đội đang rảnh, người chơi tự rời đội và server hủy các lời thách đấu liên quan vì thành viên đã thay đổi. Nếu đang trong trận, server giữ tàu ở trạng thái offline (\cmd{MATCH\_UPDATE} với \cmd{action} là \cmd{DISCONNECTED}) và bỏ qua lượt của người đó. Đội không còn tàu sống nào đang kết nối liên tục 120 giây thì thua.
+Sau khi hủy phiên, server hủy các lời xin vào của người chơi. Nếu đội đang rảnh, người chơi tự rời đội và server hủy các lời thách đấu liên quan vì thành viên đã thay đổi. Nếu đang trong trận, server giữ tàu ở trạng thái offline (\cmd{MATCH\_UPDATE} với \cmd{action} là \cmd{DISCONNECTED}) và bỏ qua lượt của người đó. Tàu offline liên tục 120 giây thì bị loại (\cmd{SHIP\_DESTROYED} với \cmd{reason} là \cmd{DISCONNECTED}).
 
 % =====================================================================
 \section{Phân chia công việc}\label{sec:work}

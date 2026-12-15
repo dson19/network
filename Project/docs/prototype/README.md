@@ -28,7 +28,7 @@ Người chưa có đội chọn **Tạo đội** hoặc **Xin vào** một đ�
 
 ## 5. Kết quả
 
-Hạ hết tàu đối thủ hoặc chờ đối thủ mất kết nối liên tục 120 giây để thắng. Chọn **Về sảnh chờ** để tiếp tục với các đồng đội còn online.
+Hạ hết tàu đối thủ để thắng. Tàu mất kết nối liên tục 120 giây thì bị loại. Chọn **Về sảnh chờ** để tiếp tục với các đồng đội còn online.
 
 ![Màn hình kết quả](result.png)
 

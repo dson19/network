@@ -10,13 +10,14 @@
 typedef struct {
     User *user;
     ShipStats st;
+    int64_t gone;   /* hạn 120 s khi tàu còn sống mà mất kết nối, 0 nếu online */
 } Ship;
 
 typedef struct Match {
     int id, current, turns;
     Team *teams[2];
     Ship ships[6];
-    int64_t deadline, offline[2];
+    int64_t deadline;
     struct Match *next;
 } Match;
 
@@ -196,22 +197,18 @@ static void finish(Match *m, int loser, const char *reason)
 
 static int remaining(Match *m, int side)
 {
-    int alive = 0, connected = 0;
-    for (int i = side; i < 6; i += 2) {
-        if (m->ships[i].st.hp) {
-            alive++;
-            if (m->ships[i].user->conn) connected++;
-        }
-    }
-    if (connected) m->offline[side] = 0;
-    else if (!m->offline[side]) m->offline[side] = millis(CLOCK_MONOTONIC) + 120000;
+    int alive = 0;
+    for (int i = side; i < 6; i += 2)
+        if (m->ships[i].st.hp) alive++;
     return alive;
 }
 
 void match_presence(User *u, int replaced)
 {
     Match *m = u->team->match;
-    remaining(m, u->team == m->teams[1]);
+    for (int i = 0; i < 6; i++)
+        if (m->ships[i].user == u)
+            m->ships[i].gone = u->conn || !m->ships[i].st.hp ? 0 : millis(CLOCK_MONOTONIC) + 120000;
     if (u->conn) {
         cJSON *o = cJSON_CreateObject();
         cJSON_AddNumberToObject(o, "match_id", m->id);
@@ -234,12 +231,27 @@ int match_timers(void)
     int64_t now = millis(CLOCK_MONOTONIC), nearest = 0;
     for (Match *m = matches, *next; m; m = next) {
         next = m->next;
-        int side = !m->offline[0] || (m->offline[1] && m->offline[1] < m->offline[0]);
-        int64_t limit = m->offline[side];
-        if (limit && limit <= now) {
-            finish(m, side, "FORFEIT");
-            continue;
+        int64_t limit = 0;
+        int ended = 0;
+        for (int i = 0; i < 6 && !ended; i++) {
+            Ship *s = &m->ships[i];
+            if (!s->st.hp) s->gone = 0;     /* đã bị bắn hạ trong lúc offline */
+            if (!s->gone) continue;
+            if (s->gone > now) {
+                if (!limit || s->gone < limit) limit = s->gone;
+                continue;
+            }
+            /* Offline quá 120 s: tàu bị loại, không ai được thưởng coin. */
+            s->gone = 0;
+            s->st.hp = 0;
+            log_server("SHIP_DESTROYED match=%d user=%s reason=DISCONNECTED", m->id, s->user->username);
+            update(m, s->user, "SHIP_DESTROYED", "DISCONNECTED");
+            if (!remaining(m, i % 2)) {
+                finish(m, i % 2, "FORFEIT");
+                ended = 1;
+            }
         }
+        if (ended) continue;
         if (m->deadline && m->deadline <= now) {
             update(m, m->ships[m->current].user, "TURN_SKIPPED", "TIMEOUT");
             next_turn(m);
