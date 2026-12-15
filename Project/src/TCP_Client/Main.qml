@@ -6,9 +6,9 @@ import QtQuick.Controls 2.5
 Window {
     id: window
     width: 1080
-    height: 680
+    height: 760
     minimumWidth: 960
-    minimumHeight: 630
+    minimumHeight: 700
     visible: true
     title: "Phi đội không gian"
     color: "#090f20"
@@ -62,6 +62,12 @@ Window {
                 for (var i=0; i<data.members.length; ++i)
                     if (data.members[i].user_id === window.uid) window.captain = data.members[i].is_captain
                 lobby.openTab(0)
+            } else if (kind === "KICKED" || kind === "TEAM_DELETED" || kind === "TEAM_DELETE") {
+                window.team = null
+                window.captain = false
+                window.feedback = kind === "KICKED" ? "Bạn đã bị đội trưởng " + data.by.username + " xóa khỏi đội." :
+                                  kind === "TEAM_DELETED" ? "Đội trưởng " + data.by.username + " đã xóa đội." : "Đã xóa đội."
+                lobby.openTab(0)
             } else if (data.state) {
                 window.changing = false
                 window.battle = data.state
@@ -70,10 +76,14 @@ Window {
                     window.feedback = "Trận #" + data.state.match_id
                 }
                 if (kind === "MATCH_END") window.result = data
-                if (data.action === "ATTACK") window.feedback = data.attacker.username + "  →  " + data.target.username + "    −" + data.damage + " HP"
+                if (data.action === "ATTACK")
+                    window.feedback = data.attacker.username + "  →  " + data.target.username + "    −" + data.damage +
+                                      (data.armor_lost ? "  (giáp −" + data.armor_lost + ", HP −" + data.hp_lost + ")" : " HP")
                 else if (data.player && data.action) {
-                    var actions = {TURN_SKIPPED:"bị bỏ lượt", SHIP_DESTROYED:"đã bị hạ", DISCONNECTED:"mất kết nối", RECONNECTED:"đã trở lại"}
-                    window.feedback = data.player.username + " " + actions[data.action]
+                    var actions = {TURN_SKIPPED:"bị bỏ lượt", SHIP_DESTROYED:"đã bị hạ", DISCONNECTED:"mất kết nối", RECONNECTED:"đã trở lại",
+                                   PURCHASE:"đã mua " + data.item + " ×" + data.qty, REPAIR:"đã sửa tàu +" + data.hp + " HP",
+                                   RELOAD:"đã nạp đạn khẩu " + data.index}
+                    window.feedback = data.player.username + " " + (actions[data.action] || data.action)
                 }
             } else lobby.receive(kind, data)
         })

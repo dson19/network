@@ -7,11 +7,15 @@ RowLayout {
     spacing: 20
     property int tab: 0
     property var rows: []
-    property var labels: !window.team ? ["Danh sách đội", "Lời mời"] :
-                         window.captain ? ["Các đội", "Mời bạn", "Đơn xin", "Thách đấu"] : ["Các đội"]
-    property var commands: !window.team ? ["TEAM_LIST", "TEAM_INVITE_LIST"] :
-                           ["TEAM_LIST", "PLAYER_LIST", "TEAM_JOIN_LIST", "CHALLENGE_LIST"]
+    property var labels: !window.team ? ["Danh sách đội"] :
+                         window.captain ? ["Các đội", "Đơn xin", "Thách đấu"] : ["Các đội"]
+    property var commands: !window.team ? ["TEAM_LIST"] :
+                           ["TEAM_LIST", "TEAM_JOIN_LIST", "CHALLENGE_LIST"]
     property bool refresh: false
+    property string asking: ""          /* "team" hoặc "member": đang chờ xác nhận xóa */
+    property var askMember: null
+    property var team: window.team
+    onTeamChanged: asking = ""
 
     function openTab(index) {
         tab = index
@@ -27,23 +31,22 @@ RowLayout {
             if (kind === "CHALLENGE_LIST") {
                 for (var i=0; i<data.outgoing.length; i++) data.outgoing[i].sent = true
                 rows = data.incoming.concat(data.outgoing)
-            } else rows = data.teams || data.players || data.requests || data.invites || []
+            } else rows = data.teams || data.requests || []
             return
         }
         var notices = {
-            INVITE:"Bạn có lời mời vào đội.", JOIN_REQUEST:"Có phi công xin vào đội.",
+            JOIN_REQUEST:"Có phi công xin vào đội.",
             CHALLENGE:"Có lời thách đấu mới.", CHALLENGE_CANCELLED:"Đã hủy thách đấu.",
-            TEAM_JOIN_REQUEST:"Đã gửi yêu cầu vào đội.", TEAM_INVITE:"Đã gửi lời mời.",
+            TEAM_JOIN_REQUEST:"Đã gửi yêu cầu vào đội.", TEAM_KICK:"Đã xóa thành viên khỏi đội.",
             CHALLENGE_SEND:"Đã gửi thách đấu.", CHALLENGE_REPLY:"Đã trả lời thách đấu.",
-            TEAM_CREATE:"Đã tạo đội.", TEAM_JOIN_REPLY:"Đã xử lý yêu cầu.", TEAM_INVITE_REPLY:"Đã trả lời lời mời."
+            TEAM_CREATE:"Đã tạo đội.", TEAM_JOIN_REPLY:"Đã xử lý yêu cầu."
         }
         if (kind.indexOf("_RESULT") >= 0)
             window.feedback = data.accepted ? "Đề nghị đã được chấp nhận." : "Đề nghị đã bị từ chối."
         else if (notices[kind]) window.feedback = notices[kind]
-        if (kind === "INVITE" && !window.team) openTab(1)
-        else if (kind === "JOIN_REQUEST" && window.captain) openTab(2)
-        else if (kind.indexOf("CHALLENGE") === 0 && window.captain && !window.battle) openTab(3)
-        else if (kind === "TEAM_INVITE_REPLY" || kind === "TEAM_JOIN_REPLY") openTab(tab)
+        if (kind === "JOIN_REQUEST" && window.captain) openTab(1)
+        else if (kind.indexOf("CHALLENGE") === 0 && window.captain && !window.battle) openTab(2)
+        else if (kind === "TEAM_JOIN_REPLY") openTab(tab)
     }
     Rectangle {
         Layout.preferredWidth: 300
@@ -80,8 +83,39 @@ RowLayout {
                         Text { text: "0" + (index+1); color: "#7088ab"; font.bold: true }
                         Text { text: member ? member.username : "Còn trống"; color: member ? "white" : "#829abd"; Layout.fillWidth: true; elide: Text.ElideRight }
                         Text { text: member && member.is_captain ? "Đội trưởng" : ""; color: "#67edce"; font.pixelSize: 11 }
+                        Action {
+                            visible: window.captain && !!member && !member.is_captain
+                            implicitHeight: 28; text: "Xóa"
+                            enabled: !session.busy && lobby.asking === ""
+                            onClicked: { lobby.askMember = member; lobby.asking = "member" }
+                        }
                     }
                 }
+            }
+            Text {
+                visible: lobby.asking !== ""
+                text: lobby.asking === "team" ? "Xóa cả đội? Mọi thành viên sẽ rời đội." :
+                      "Xóa " + (lobby.askMember ? lobby.askMember.username : "") + " khỏi đội?"
+                textFormat: Text.PlainText
+                color: "#ffd391"; wrapMode: Text.WordWrap; Layout.fillWidth: true
+            }
+            RowLayout {
+                visible: lobby.asking !== ""
+                Layout.fillWidth: true; spacing: 8
+                Action { text: "Hủy"; Layout.fillWidth: true; onClicked: lobby.asking = "" }
+                Action {
+                    text: "Xác nhận xóa"; primary: true; Layout.fillWidth: true; enabled: !session.busy
+                    onClicked: {
+                        if (lobby.asking === "team") session.request("TEAM_DELETE", {})
+                        else session.request("TEAM_KICK", {user_id:lobby.askMember.user_id})
+                        lobby.asking = ""
+                    }
+                }
+            }
+            Action {
+                visible: window.captain && lobby.asking === ""
+                text: "Xóa đội"; Layout.fillWidth: true; enabled: !session.busy
+                onClicked: lobby.asking = "team"
             }
             Item { Layout.fillHeight: true }
             Text {
@@ -114,10 +148,10 @@ RowLayout {
                 property string mode: lobby.commands[lobby.tab] || ""
                 property bool mine: !!window.team && window.team.team_id === modelData.team_id
                 property bool challenge: mode === "CHALLENGE_LIST"
-                property bool reply: mode === "TEAM_JOIN_LIST" || mode === "TEAM_INVITE_LIST" || (challenge && !modelData.sent && !modelData.accepted)
+                property bool reply: mode === "TEAM_JOIN_LIST" || (challenge && !modelData.sent && !modelData.accepted)
                 function answer(accept) {
                     if (mode === "TEAM_JOIN_LIST") session.request("TEAM_JOIN_REPLY", {user_id:modelData.user_id, accept:accept})
-                    else session.request(challenge ? "CHALLENGE_REPLY" : "TEAM_INVITE_REPLY", {team_id:modelData.team_id, accept:accept})
+                    else session.request("CHALLENGE_REPLY", {team_id:modelData.team_id, accept:accept})
                 }
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 15; spacing: 10
@@ -131,7 +165,7 @@ RowLayout {
                         Text {
                             text: modelData.captain ? modelData.size + "/3   ·   " + modelData.captain.username + (modelData.state === "IDLE" ? "   ·   Sẵn sàng" : "   ·   Đang đấu") :
                                   challenge ? (modelData.sent ? "Đã gửi" : "Đã nhận") + (modelData.accepted ? "   ·   Đã chấp nhận" : "   ·   Chờ trả lời") :
-                                  modelData.from ? "Mời bởi " + modelData.from.username : mode === "PLAYER_LIST" ? "Chưa có đội" : "Xin vào đội"
+                                  "Xin vào đội"
                             color: "#9aafce"; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight
                         }
                     }
@@ -144,7 +178,6 @@ RowLayout {
                             enabled: modelData.state === "IDLE" && (window.team ? modelData.size === window.team.members.length : modelData.size < 3)
                             onClicked: session.request(window.team ? "CHALLENGE_SEND" : "TEAM_JOIN_REQUEST", {team_id:modelData.team_id})
                         }
-                        Action { visible: mode === "PLAYER_LIST"; text: "Mời"; enabled: !!window.team && window.team.members.length < 3; onClicked: session.request("TEAM_INVITE", {user_id:modelData.user_id}) }
                         Action { visible: reply; text: "Từ chối"; onClicked: answer(false) }
                         Action { visible: reply; text: "Chấp nhận"; primary: true; onClicked: answer(true) }
                         Action { visible: challenge && !!modelData.sent; text: "Hủy"; onClicked: session.request("CHALLENGE_CANCEL", {team_id:modelData.team_id}) }
