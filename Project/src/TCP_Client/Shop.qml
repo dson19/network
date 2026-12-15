@@ -7,12 +7,12 @@ Rectangle {
     property var ship
     property bool myTurn: false
     property var items: [
-        {item:"AMMO_BOX", label:"Thùng đạn", price:100},
-        {item:"POWER_PACK", label:"Bộ nguồn", price:100},
-        {item:"LASER", label:"Pháo laze", price:1000},
-        {item:"MISSILE", label:"Tên lửa", price:2000},
-        {item:"ARMOR_BASIC", label:"Giáp cơ bản", price:1000},
-        {item:"ARMOR_ADVANCED", label:"Giáp tăng cường", price:2000}
+        {item:"AMMO_BOX", label:"Ammo box", price:100},
+        {item:"POWER_PACK", label:"Power pack", price:100},
+        {item:"LASER", label:"Laser", price:1000},
+        {item:"MISSILE", label:"Missile", price:2000},
+        {item:"ARMOR_BASIC", label:"Basic armor", price:1000},
+        {item:"ARMOR_ADVANCED", label:"Advanced armor", price:2000}
     ]
     function lasers() { return (ship.guns[1] ? 1 : 0) + (ship.guns[2] ? 1 : 0) + (ship.guns[3] ? 1 : 0) }
     function armorFull() {
@@ -30,7 +30,7 @@ Rectangle {
         id: content
         anchors.fill: parent; anchors.margins: 14; spacing: 8
         RowLayout {
-            Text { text: "CỬA HÀNG"; color: "#67edce"; font.letterSpacing: 2; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
+            Text { text: "SHOP"; color: "#67edce"; font.letterSpacing: 2; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
             Text { text: ship.coin + " coin"; color: "#ffd391"; font.bold: true }
         }
         GridLayout {
@@ -47,30 +47,32 @@ Rectangle {
         }
         RowLayout {
             spacing: 6
-            Text { text: "Sửa tàu"; color: "#bed2ed" }
+            Text { text: "Repair"; color: "#bed2ed" }
             Field {
                 id: amount
-                Layout.preferredWidth: 70; implicitHeight: 30
+                Layout.preferredWidth: 70
+                leftPadding: 8; rightPadding: 8; topPadding: 4; bottomPadding: 4
+                font.pointSize: Qt.application.font.pointSize
                 text: String(1000 - ship.hp)
                 validator: IntValidator { bottom: 1; top: 1000 }
                 inputMethodHints: Qt.ImhDigitsOnly
             }
             Text { text: "HP (1 coin/HP)"; color: "#9aafce"; font.pixelSize: 12; Layout.fillWidth: true }
             Action {
-                implicitHeight: 30; text: "Sửa"
+                implicitHeight: 30; text: "Repair"
                 enabled: shop.myTurn && !session.busy && ship.hp < 1000 && amount.acceptableInput
                 onClicked: session.request("REPAIR", {hp:parseInt(amount.text)})
             }
         }
         RowLayout {
             spacing: 6
-            Text { text: "Nạp"; color: "#bed2ed" }
+            Text { text: "Reload"; color: "#bed2ed" }
             Repeater {
                 model: 4
                 Action {
                     visible: !!ship.guns[index]
                     implicitHeight: 30
-                    text: index === 0 ? "Tự động" : "Laze " + index
+                    text: index === 0 ? "Auto" : "Laser " + index
                     enabled: !session.busy && ship.alive && shop.reserve(index) > 0
                     onClicked: session.request("RELOAD", {index:index})
                 }

@@ -15,7 +15,7 @@ Rectangle {
     signal attack()
 
     function gunText() {
-        var names = ["Tự động", "Laze 1", "Laze 2", "Laze 3"], out = []
+        var names = ["Auto", "Laser 1", "Laser 2", "Laser 3"], out = []
         for (var i=0; i<4; i++) {
             var g = ship.guns[i]
             if (g) out.push(names[i] + (own ? " " + g.mag : ""))
@@ -62,26 +62,26 @@ Rectangle {
                     }
                 }
                 Text {
-                    text: "Giáp " + ship.armor.map(function(l){return l.amor}).join(" + ")
+                    text: "Armor " + ship.armor.map(function(l){return l.amor}).join(" + ")
                     color: "#bed2ed"; font.pixelSize: 11
                 }
             }
             Text {
-                text: card.damage !== "" ? "Sát thương  " + card.damage :
-                      !ship.alive ? "Đã bị hạ" :
-                      ship.hp + " HP    ·    " + ship.missiles + " tên lửa" + (own ? "    ·    " + ship.coin + " coin" : "")
+                text: card.damage !== "" ? "Damage  " + card.damage :
+                      !ship.alive ? "Destroyed" :
+                      ship.hp + " HP    ·    " + ship.missiles + " missiles" + (own ? "    ·    " + ship.coin + " coin" : "")
                 color: own && card.damage === "" && ship.alive ? "#ffd391" : "#bed2ed"; font.pixelSize: 12
             }
             Text {
                 visible: ship.alive && card.damage === ""
-                text: gunText() + (own ? "    ·    " + ship.ammo_boxes + " thùng    ·    " + ship.power_packs + " bộ nguồn" : "")
+                text: gunText() + (own ? "    ·    " + ship.ammo_boxes + " ammo boxes    ·    " + ship.power_packs + " power packs" : "")
                 color: "#9aafce"; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true
             }
         }
         Action {
             visible: showAttack && ship.alive
             enabled: canAttack
-            text: "Tấn công"; primary: true; accent: card.accent
+            text: "Attack"; primary: true; accent: card.accent
             onClicked: card.attack()
         }
     }

@@ -4,6 +4,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSocketNotifier>
+#include <QFontDatabase>
+#include <QHash>
 #include <QTimer>
 #include <csignal>
 #include "net.h"
@@ -64,25 +66,25 @@ class Session : public QObject {
             forgetLogin();
         }
         emit changed();
-        emit notice(reconnect ? message + " Đang kết nối lại…" : message);
+        emit notice(reconnect ? message + " Reconnecting…" : message);
     }
 
     void receive() {
         char bytes[4096];
         int n = net_read(fd, bytes, sizeof bytes);
-        if (n < 0) return reset("Đã mất kết nối đến máy chủ.");
+        if (n < 0) return reset("Lost connection to the server.");
         incoming.append(bytes, n);
         int end;
         while ((end = incoming.indexOf('\n')) >= 0) {
-            if (end >= MAX_LINE_BYTES) return reset("Phản hồi quá dài.");
+            if (end >= MAX_LINE_BYTES) return reset("Response too long.");
             auto reply = QJsonDocument::fromJson(incoming.left(end)).object();
             incoming.remove(0, end + 1);
             if (reply["type"] == "evt") {
-                if (reply["evt"] == "FORCE_LOGOUT") return reset("Phiên đăng nhập đã kết thúc.", false);
+                if (reply["evt"] == "FORCE_LOGOUT") return reset("Your session has ended.", false);
                 emit message(reply["evt"].toString(), reply["data"].toObject().toVariantMap());
                 continue;
             }
-            if (reply["type"] != "res" || pending.isEmpty()) return reset("Phản hồi không hợp lệ.");
+            if (reply["type"] != "res" || pending.isEmpty()) return reset("Invalid response.");
             deadline.stop();
             auto cmd = pending;
             pending.clear();
@@ -90,7 +92,7 @@ class Session : public QObject {
             if (code == RC_OK) {
                 if (cmd == "LOGIN") {
                     name = reply["data"].toObject()["username"].toString();
-                    if (name.isEmpty()) return reset("Thiếu thông tin phi công.", false);
+                    if (name.isEmpty()) return reset("Missing account information.", false);
                     resuming = false;
                     retryDelay = 1000;
                 }
@@ -102,30 +104,39 @@ class Session : public QObject {
                 }
             } else {
                 if (cmd == "LOGIN") forgetLogin();
-                emit notice(cmd == "REGISTER" && code == RC_WRONG_CREDENTIALS ? "Không thể đăng ký với tên phi công này." :
-                            code == RC_WRONG_CREDENTIALS ? "Tên phi công hoặc mật khẩu không hợp lệ." :
-                            QString("%1 (%2)").arg(reply["msg"].toString()).arg(code));
+                static const QHash<int, QString> friendly = {
+                    {4002, "Only the captain can do that."}, {5001, "Team not found."},
+                    {5002, "That team name is already taken."}, {5004, "You are already in a team."},
+                    {5006, "That team is not available right now."}, {5008, "That pilot is not in your team."},
+                    {5009, "That request no longer exists."}, {5010, "You already have a pending request."},
+                    {6002, "That challenge is no longer available."}, {6003, "You cannot challenge your own team."},
+                    {7002, "It is not your turn."}, {7004, "Not enough coin."}, {7005, "No free slot for that item."},
+                    {7007, "Invalid target or weapon."}, {7009, "No reserve ammo left."}, {7010, "HP is already full."}
+                };
+                emit notice(cmd == "REGISTER" && code == RC_WRONG_CREDENTIALS ? "This username is not available." :
+                            code == RC_WRONG_CREDENTIALS ? "Invalid username or password." :
+                            friendly.value(code, QString("%1 (%2)").arg(reply["msg"].toString()).arg(code)));
             }
             newSecret.fill(0);
             newSecret.clear();
             emit changed();
             if (code == RC_OK) emit message(cmd, reply["data"].toObject().toVariantMap());
         }
-        if (incoming.size() >= MAX_LINE_BYTES) reset("Phản hồi quá dài.");
+        if (incoming.size() >= MAX_LINE_BYTES) reset("Response too long.");
     }
 
     void sendRequest(QString cmd, QJsonObject fields = {}) {
         if (busy()) return;
         if (fd < 0) {
             fd = net_open(address.toLatin1().constData(), port);
-            if (fd < 0) return reset("Không thể kết nối đến máy chủ.");
+            if (fd < 0) return reset("Cannot connect to the server.");
             reader = new QSocketNotifier(fd, QSocketNotifier::Read, this);
             writer = new QSocketNotifier(fd, QSocketNotifier::Write, this);
             connect(reader, &QSocketNotifier::activated, this, [this] { receive(); });
             connect(writer, &QSocketNotifier::activated, this, [this] {
-                if (!net_ready(fd)) return reset("Không thể kết nối đến máy chủ.");
+                if (!net_ready(fd)) return reset("Cannot connect to the server.");
                 int n = net_write(fd, outgoing.constData(), outgoing.size());
-                if (n < 0) return reset("Không gửi được yêu cầu.");
+                if (n < 0) return reset("Could not send the request.");
                 outgoing.remove(0, n);
                 writer->setEnabled(!outgoing.isEmpty());
             });
@@ -145,7 +156,7 @@ public:
             sendRequest("LOGIN", {{"username", loginName}, {"password", QString::fromUtf8(loginSecret)}});
         });
         deadline.setSingleShot(true);
-        connect(&deadline, &QTimer::timeout, this, [this] { reset("Máy chủ không phản hồi."); });
+        connect(&deadline, &QTimer::timeout, this, [this] { reset("The server is not responding."); });
     }
     ~Session() { forgetLogin(); if (fd >= 0) net_close(fd); }
     QString pilot() const { return name; }
@@ -153,9 +164,9 @@ public:
     bool busy() const { return !pending.isEmpty(); }
     Q_INVOKABLE void authenticate(bool signup, QString username, QString password) {
         if (!proto_valid_username(username.toUtf8().constData()) || username.contains(QChar::Null))
-            return emit notice("Tên phi công cần 3–20 chữ cái Latin, chữ số hoặc dấu gạch dưới.");
+            return emit notice("Username needs 3–20 Latin letters, digits or underscores.");
         if (!proto_valid_password(password.toUtf8().constData()) || password.contains(QChar::Null))
-            return emit notice("Mật khẩu cần 6–64 byte.");
+            return emit notice("Password needs 6–64 bytes.");
         if (busy()) return;
         forgetLogin();
         if (!signup) {
@@ -179,7 +190,18 @@ signals:
 
 int main(int argc, char **argv) {
     std::signal(SIGPIPE, SIG_IGN);
+    // Scale pixel and point sizes alike on 150–200% displays.
+    QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+#endif
     QGuiApplication app(argc, argv);
+    // Bundle Noto Sans so text looks the same on every machine.
+    for (auto file : {":/fonts/NotoSans-Regular.ttf", ":/fonts/NotoSans-Bold.ttf"})
+        QFontDatabase::addApplicationFont(file);
+    QFont font("Noto Sans");
+    font.setPointSizeF(app.font().pointSizeF());
+    app.setFont(font);
     auto args = app.arguments();
     quint16 port = args.value(2, "5500").toUShort();
     if (!port || args.size() > 3) return 2;

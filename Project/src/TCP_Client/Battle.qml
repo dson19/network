@@ -41,13 +41,13 @@ ColumnLayout {
     Timer { interval: 250; running: !!arena.turn; repeat: true; onTriggered: arena.now = Date.now() }
     RowLayout {
         Text {
-            text: window.result ? (window.result.winner_team_id === arena.ownId ? "Chiến thắng" : "Thất bại") :
-                  !arena.turn ? "Chờ lượt" : arena.myTurn ? "Lượt của bạn" : "Lượt của " + arena.turn.player.username
+            text: window.result ? (window.result.winner_team_id === arena.ownId ? "Victory" : "Defeat") :
+                  !arena.turn ? "Waiting for a turn" : arena.myTurn ? "Your turn" : arena.turn.player.username + "'s turn"
             color: "white"; font.bold: true; font.pixelSize: 26; Layout.fillWidth: true
         }
         Text {
-            text: window.result ? window.result.turns + " lượt   ·   " + (window.result.reason === "FORFEIT" ? "Bỏ cuộc" : "Hạ toàn bộ tàu") :
-                  arena.turn ? Math.min(30, Math.max(0, Math.ceil((arena.turn.deadline_ms - arena.now)/1000))) + " giây" : ""
+            text: window.result ? window.result.turns + " turns   ·   " + (window.result.reason === "FORFEIT" ? "Forfeit" : "All ships destroyed") :
+                  arena.turn ? Math.min(30, Math.max(0, Math.ceil((arena.turn.deadline_ms - arena.now)/1000))) + " s" : ""
             color: "#ffd391"; font.pixelSize: 22; font.bold: true
         }
     }
@@ -55,7 +55,9 @@ ColumnLayout {
         spacing: 18
         Layout.fillHeight: true
         Repeater {
-            model: window.battle ? window.battle.teams : []
+            // Đội mình luôn ở bên trái.
+            model: !window.battle ? [] : window.battle.teams[1].team_id === arena.ownId ?
+                   [window.battle.teams[1], window.battle.teams[0]] : window.battle.teams
             Rectangle {
                 id: squad
                 Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
@@ -66,7 +68,7 @@ ColumnLayout {
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 14; spacing: 8
                     Text {
-                        text: (squad.own ? "ĐỘI BẠN    /    " : "ĐỐI THỦ    /    ") + modelData.name
+                        text: (squad.own ? "YOUR TEAM    /    " : "OPPONENT    /    ") + modelData.name
                         textFormat: Text.PlainText
                         color: squad.accent; font.bold: true; font.pixelSize: 16; elide: Text.ElideRight; Layout.fillWidth: true
                     }
@@ -100,7 +102,7 @@ ColumnLayout {
             color: "#101c31"; border.color: "#293d59"; radius: 14
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 14; spacing: 8
-                Text { text: "VŨ KHÍ KHI TẤN CÔNG"; color: "#67edce"; font.letterSpacing: 2; font.bold: true; font.pixelSize: 12 }
+                Text { text: "ATTACK WITH"; color: "#67edce"; font.letterSpacing: 2; font.bold: true; font.pixelSize: 12 }
                 Flow {
                     Layout.fillWidth: true; spacing: 6
                     Repeater {
@@ -108,7 +110,7 @@ ColumnLayout {
                         Action {
                             visible: !!arena.me && !!arena.me.guns[index]
                             implicitHeight: 32
-                            text: index === 0 ? "Pháo tự động" : "Laze " + index
+                            text: index === 0 ? "Auto gun" : "Laser " + index
                             primary: arena.picked.indexOf(index) >= 0
                             onClicked: arena.toggle(index)
                         }
@@ -116,13 +118,13 @@ ColumnLayout {
                 }
                 RowLayout {
                     spacing: 6
-                    Text { text: "Tên lửa"; color: "#bed2ed" }
+                    Text { text: "Missiles"; color: "#bed2ed" }
                     Action { implicitHeight: 28; implicitWidth: 34; text: "−"; enabled: arena.rockets > 0; onClicked: arena.rockets-- }
                     Text { text: arena.rockets + " / " + (arena.me ? arena.me.missiles : 0); color: "white"; font.bold: true }
                     Action { implicitHeight: 28; implicitWidth: 34; text: "+"; enabled: !!arena.me && arena.rockets < arena.me.missiles; onClicked: arena.rockets++ }
                 }
                 Text {
-                    text: "Sát thương dự kiến  " + arena.expected + "   ·   chọn một loại pháo (hoặc không) và tên lửa"
+                    text: "Expected damage  " + arena.expected + "   ·   pick one gun type (or none) and missiles"
                     color: "#abc1df"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 }
                 Item { Layout.fillHeight: true }
@@ -130,7 +132,7 @@ ColumnLayout {
         }
     }
     Action {
-        visible: !!window.result; primary: true; text: "Về sảnh chờ"; Layout.alignment: Qt.AlignHCenter
+        visible: !!window.result; primary: true; text: "Back to lobby"; Layout.alignment: Qt.AlignHCenter
         onClicked: { window.battle = null; window.result = null; window.feedback = "" }
     }
 }

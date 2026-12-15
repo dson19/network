@@ -10,10 +10,11 @@ Window {
     minimumWidth: 960
     minimumHeight: 700
     visible: true
-    title: "Phi đội không gian"
+    title: "Space Squadron"
     color: "#090f20"
     property bool signup: false
     property string feedback: ""
+    property string feedbackKind: "info"
     property bool signedIn: session.pilot.length > 0
     property int uid: 0
     property var team: null
@@ -28,10 +29,18 @@ Window {
         confirmation.clear()
         feedback = ""
     }
+    // kind: "error" | "success" | "info"; thông báo mới thay thông báo cũ.
+    function notify(text, kind) {
+        feedback = text
+        feedbackKind = kind
+        toastTimer.interval = kind === "error" ? 6000 : 3000
+        toastTimer.restart()
+    }
     function submit() {
+        Qt.inputMethod.commit()
         if (session.busy) return
         if (signup && password.text !== confirmation.text) {
-            feedback = "Mật khẩu nhập lại chưa khớp."
+            notify("Passwords do not match.", "error")
             return
         }
         session.authenticate(signup, username.text, password.text)
@@ -44,10 +53,10 @@ Window {
         newPassword.clear()
     }
     Component.onCompleted: {
-        session.notice.connect(function(message) { window.feedback = message })
+        session.notice.connect(function(message) { window.notify(message, "error") })
         session.registered.connect(function() {
             window.switchMode(false)
-            window.feedback = "Đã tạo tài khoản. Hãy đăng nhập."
+            window.notify("Account created. Please sign in.", "success")
             password.forceActiveFocus()
         })
         session.message.connect(function(kind, data) {
@@ -56,7 +65,7 @@ Window {
                 if (!data.team_id) lobby.openTab(0)
             } else if (kind === "CHANGE_PASSWORD") {
                 window.changing = false
-                window.feedback = "Đã đổi mật khẩu."
+                window.notify("Password changed.", "success")
             } else if (kind === "TEAM_UPDATE") {
                 window.team = data
                 for (var i=0; i<data.members.length; ++i)
@@ -65,25 +74,26 @@ Window {
             } else if (kind === "KICKED" || kind === "TEAM_DELETED" || kind === "TEAM_DELETE") {
                 window.team = null
                 window.captain = false
-                window.feedback = kind === "KICKED" ? "Bạn đã bị đội trưởng " + data.by.username + " xóa khỏi đội." :
-                                  kind === "TEAM_DELETED" ? "Đội trưởng " + data.by.username + " đã xóa đội." : "Đã xóa đội."
+                window.notify(kind === "KICKED" ? "Captain " + data.by.username + " removed you from the team." :
+                              kind === "TEAM_DELETED" ? "Captain " + data.by.username + " deleted the team." : "Team deleted.",
+                              kind === "TEAM_DELETE" ? "success" : "info")
                 lobby.openTab(0)
             } else if (data.state) {
                 window.changing = false
                 window.battle = data.state
                 if (kind === "MATCH_START" || kind === "MATCH_RESUME") {
                     window.result = null
-                    window.feedback = "Trận #" + data.state.match_id
+                    window.notify("Match #" + data.state.match_id, "info")
                 }
                 if (kind === "MATCH_END") window.result = data
                 if (data.action === "ATTACK")
-                    window.feedback = data.attacker.username + "  →  " + data.target.username + "    −" + data.damage +
-                                      (data.armor_lost ? "  (giáp −" + data.armor_lost + ", HP −" + data.hp_lost + ")" : " HP")
+                    window.notify(data.attacker.username + "  →  " + data.target.username + "    −" + data.damage +
+                                  (data.armor_lost ? "  (armor −" + data.armor_lost + ", HP −" + data.hp_lost + ")" : " HP"), "info")
                 else if (data.player && data.action) {
-                    var actions = {TURN_SKIPPED:"bị bỏ lượt", SHIP_DESTROYED:"đã bị hạ", DISCONNECTED:"mất kết nối", RECONNECTED:"đã trở lại",
-                                   PURCHASE:"đã mua " + data.item + " ×" + data.qty, REPAIR:"đã sửa tàu +" + data.hp + " HP",
-                                   RELOAD:"đã nạp đạn khẩu " + data.index}
-                    window.feedback = data.player.username + " " + (actions[data.action] || data.action)
+                    var actions = {TURN_SKIPPED:"skipped a turn", SHIP_DESTROYED:data.reason === "DISCONNECTED" ? "left the match" : "was destroyed", DISCONNECTED:"disconnected", RECONNECTED:"reconnected",
+                                   PURCHASE:"bought " + data.item + " ×" + data.qty, REPAIR:"repaired +" + data.hp + " HP",
+                                   RELOAD:"reloaded gun " + data.index}
+                    window.notify(data.player.username + " " + (actions[data.action] || data.action), "info")
                 }
             } else lobby.receive(kind, data)
         })
@@ -126,8 +136,8 @@ Window {
                 width: parent.width
                 y: 290
                 spacing: 4
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "PHI ĐỘI"; color: "#67edce"; font.bold: true; font.letterSpacing: 9; font.pixelSize: 22 }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "KHÔNG GIAN"; color: "white"; font.bold: true; font.pixelSize: 48 }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "SPACE"; color: "#67edce"; font.bold: true; font.letterSpacing: 9; font.pixelSize: 22 }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "SQUADRON"; color: "white"; font.bold: true; font.pixelSize: 48 }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; text: "1 vs 1     /     2 vs 2     /     3 vs 3"; color: "#adc3dd"; font.pixelSize: 16 }
             }
         }
@@ -144,11 +154,11 @@ Window {
             anchors.centerIn: parent
             width: parent.width - 64
             spacing: 12
-            Text { text: window.changing ? "Đổi mật khẩu" : window.signup ? "Tạo tài khoản" : "Đăng nhập"; color: "white"; font.bold: true; font.pixelSize: 25; Layout.bottomMargin: 10 }
-            Text { text: window.changing ? "Mật khẩu hiện tại" : "Tên phi công"; color: "#adc3dd" }
+            Text { text: window.changing ? "Change password" : window.signup ? "Create account" : "Sign in"; color: "white"; font.bold: true; font.pixelSize: 25; Layout.bottomMargin: 10 }
+            Text { text: window.changing ? "Current password" : "Username"; color: "#adc3dd" }
             Field { id: username; visible: !window.changing; Layout.fillWidth: true; onAccepted: password.forceActiveFocus() }
             Field { id: oldPassword; visible: window.changing; Layout.fillWidth: true; echoMode: TextInput.Password; onAccepted: newPassword.forceActiveFocus() }
-            Text { text: window.changing ? "Mật khẩu mới" : "Mật khẩu"; color: "#adc3dd" }
+            Text { text: window.changing ? "New password" : "Password"; color: "#adc3dd" }
             Field { id: newPassword; visible: window.changing; Layout.fillWidth: true; echoMode: TextInput.Password }
             Field {
                 id: password
@@ -157,35 +167,49 @@ Window {
                 echoMode: TextInput.Password
                 onAccepted: window.signup ? confirmation.forceActiveFocus() : window.submit()
             }
-            Text { visible: window.signup; text: "Nhập lại mật khẩu"; color: "#adc3dd" }
+            Text { visible: window.signup; text: "Confirm password"; color: "#adc3dd" }
             Field { id: confirmation; visible: window.signup; Layout.fillWidth: true; echoMode: TextInput.Password; onAccepted: window.submit() }
-            Text { visible: !window.signedIn && text.length > 0; text: window.feedback; Layout.fillWidth: true; color: "#ffd391"; wrapMode: Text.WordWrap }
+            Rectangle {
+                visible: window.feedback.length > 0
+                Layout.fillWidth: true
+                implicitHeight: formNote.implicitHeight + 20
+                radius: 7
+                color: window.feedbackKind === "error" ? "#3a1620" : "#0f3330"
+                border.color: window.feedbackKind === "error" ? "#ff6b7d" : "#67edce"
+                Text {
+                    id: formNote
+                    anchors.fill: parent; anchors.margins: 10
+                    verticalAlignment: Text.AlignVCenter
+                    text: (window.feedbackKind === "error" ? "✕  " : "✓  ") + window.feedback
+                    color: window.feedbackKind === "error" ? "#ffb3bd" : "#b8fff0"
+                    wrapMode: Text.WordWrap
+                }
+            }
             Action {
                 primary: true
                 Layout.topMargin: 10
                 Layout.fillWidth: true
-                text: window.changing ? "Lưu mật khẩu" : window.signup ? "Tạo tài khoản" : "Đăng nhập"
+                text: window.changing ? "Save password" : window.signup ? "Create account" : "Sign in"
                 enabled: !session.busy
-                onClicked: window.changing ? session.request("CHANGE_PASSWORD", {old_password:oldPassword.text, new_password:newPassword.text}) : window.submit()
+                onClicked: window.changing ? (Qt.inputMethod.commit(), session.request("CHANGE_PASSWORD", {old_password:oldPassword.text, new_password:newPassword.text})) : window.submit()
             }
             Action {
                 Layout.fillWidth: true
-                text: window.changing ? "Quay lại" : window.signup ? "Đã có tài khoản" : "Tạo tài khoản mới"
+                text: window.changing ? "Back" : window.signup ? "I have an account" : "Create new account"
                 enabled: !session.busy
                 onClicked: window.changing ? window.changing = false : window.switchMode(!window.signup)
             }
         }
     }
-    onChangingChanged: { oldPassword.clear(); newPassword.clear() }
     RowLayout {
         visible: window.signedIn
         x: 32; y: 19; width: parent.width-64
         spacing: 14
         Ship { Layout.preferredWidth: 58; Layout.preferredHeight: 36 }
-        Text { text: "PHI ĐỘI KHÔNG GIAN"; color: "white"; font.letterSpacing: 2; font.bold: true; Layout.fillWidth: true }
+        Text { text: "SPACE SQUADRON"; color: "white"; font.letterSpacing: 2; font.bold: true; Layout.fillWidth: true }
         Text { text: session.pilot; color: "#67edce"; font.bold: true }
-        Action { visible: !window.battle && !window.changing; text: "Đổi mật khẩu"; onClicked: { window.feedback = ""; window.changing = true } }
-        Action { text: "Đăng xuất"; enabled: !session.busy; onClicked: session.logout() }
+        Action { visible: !window.battle && !window.changing; text: "Change password"; onClicked: { window.feedback = ""; window.changing = true } }
+        Action { text: "Sign out"; enabled: !session.busy; onClicked: session.logout() }
     }
     Item {
         x: 32; y: 90; width: parent.width-64; height: parent.height-150
@@ -193,6 +217,39 @@ Window {
         Lobby { id: lobby; anchors.fill: parent; visible: !window.battle }
         Battle { anchors.fill: parent; visible: !!window.battle }
     }
-    Text { x: 32; y: parent.height-38; visible: window.signedIn; text: window.feedback; color: "#ffd391"; font.pixelSize: 15 }
+    Timer {
+        id: toastTimer
+        // Lỗi trong form đăng nhập/đổi mật khẩu ở lại tới lần thao tác sau.
+        onTriggered: if (window.signedIn && !window.changing) window.feedback = ""
+    }
+    onChangingChanged: { oldPassword.clear(); newPassword.clear(); if (changing) feedback = "" }
+    Rectangle {
+        id: toast
+        property var look: ({error: ["#3a1620", "#ff6b7d", "#ffb3bd", "✕"],
+                            success: ["#0f3330", "#67edce", "#b8fff0", "✓"],
+                            info: ["#13284a", "#6fb4ff", "#d4e8ff", "ℹ"]})[window.feedbackKind]
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 70
+        z: 10
+        width: Math.min(toastText.implicitWidth + 48, parent.width - 160)
+        height: toastText.implicitHeight + 22
+        radius: 10
+        color: look[0]
+        border.color: look[1]
+        border.width: 1.5
+        opacity: window.signedIn && !window.changing && window.feedback.length > 0 ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Text {
+            id: toastText
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, toast.parent.width - 208)
+            text: toast.look[3] + "   " + window.feedback
+            color: toast.look[2]
+            font.bold: true
+            wrapMode: Text.WordWrap
+        }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: window.feedback = "" }
+    }
     Text { anchors.right: parent.right; anchors.rightMargin: 32; y: parent.height-36; text: "TCP   " + session.endpoint; font.pixelSize: 12; color: "#8ca2bf" }
 }
