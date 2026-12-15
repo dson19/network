@@ -14,7 +14,7 @@
 #include <string.h>
 
 #include "cache.h"
-#include "game.h"
+#include "team.h"
 #include "dispatch.h"
 #include "log.h"
 #include "protocol.h"
@@ -58,7 +58,7 @@ static void detach(Conn *c)
     if (c->user) {
         if (c->user->conn == c) {
             c->user->conn = NULL;
-            game_offline(c->user);
+            team_offline(c->user);
         }
         c->user = NULL;
     }
@@ -247,8 +247,8 @@ static void finish_login(Conn *c, Job *j)
     Conn *old = u->conn;
     attach(c, u);
 
-    respond(c, RC_OK, NULL, game_identity(u));
-    game_online(u, old != NULL);
+    respond(c, RC_OK, NULL, team_identity(u));
+    team_online(u, old != NULL);
     if (old) {
         session_force_logout(old, "REPLACED");
         conn_close(old, "replaced");

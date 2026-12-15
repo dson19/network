@@ -1,35 +1,7 @@
 """End-to-end games against an isolated server. Pass --timers for the two-minute test."""
 import shutil
 import sys
-from test_session import Client, TMP, start_server, stop_server
-
-
-class Pilot(Client):
-    def __init__(self, port, name, new=True, password="Pilot123"):
-        super().__init__(port)
-        self.events = []
-        if new:
-            self.call("REGISTER", username=name, password=password)
-        self.id = self.call("LOGIN", username=name, password=password)["user_id"]
-
-    def call(self, cmd, expected=1000, **fields):
-        self.send(dict(cmd=cmd, **fields))
-        while True:
-            msg = self.recv()
-            if msg["type"] == "res":
-                assert msg["code"] == expected, (cmd, msg)
-                return msg.get("data")
-            self.events.append(msg)
-
-    def event(self, name, action=None):
-        while True:
-            msg = self.events.pop(0) if self.events else self.recv()
-            assert msg["type"] == "evt", msg
-            if msg["evt"] == name and (not action or msg["data"].get("action") == action):
-                return msg["data"]
-
-    def fire(self, other, expected=1000):
-        self.call("ATTACK", expected, target=other.id, indexes=[0], missiles=0)
+from pilot import Pilot, TMP, start_server, stop_server
 
 
 def start(a, b, red, blue):

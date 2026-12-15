@@ -23,7 +23,8 @@
 #include "log.h"
 #include "pool.h"
 #include "session.h"
-#include "game.h"
+#include "team.h"
+#include "match.h"
 
 static const Config *g_cfg;
 static Conn **g_conns;          /* chỉ mục theo fd */
@@ -432,7 +433,7 @@ int loop_run(const Config *cfg, const char *port_file)
 
     close(lfd);
     shutdown_all(sig);
-    game_clear();
+    team_clear();
     pool_stop();                           /* chờ DB writer ghi hết */
     if (g_reserve_fd >= 0)
         close(g_reserve_fd);

@@ -1,4 +1,5 @@
-#include "game.h"
+#include "team.h"
+#include "match.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -30,7 +31,7 @@ cJSON *player(User *u)
     return o;
 }
 
-cJSON *game_identity(User *u)
+cJSON *team_identity(User *u)
 {
     cJSON *o = player(u);
     if (u->team) cJSON_AddNumberToObject(o, "team_id", u->team->id);
@@ -136,7 +137,7 @@ void team_cleanup(Team *t)
     }
 }
 
-void game_online(User *u, int replaced)
+void team_online(User *u, int replaced)
 {
     if (!replaced) {
         u->online_next = online;
@@ -147,7 +148,7 @@ void game_online(User *u, int replaced)
     else team_update(u->team);
 }
 
-void game_offline(User *u)
+void team_offline(User *u)
 {
     User **link = &online;
     while (*link != u) link = &(*link)->online_next;
@@ -158,7 +159,7 @@ void game_offline(User *u)
     else team_cleanup(u->team);
 }
 
-void game_clear(void)
+void team_clear(void)
 {
     match_clear();
     while (teams) team_cleanup(teams);
@@ -326,14 +327,12 @@ static int execute(Conn *c, const cJSON *req)
     User *u = c->user;
     Team *t = u->team;
     if (!strcmp(cmd, "WHOAMI")) {
-        cJSON *o = game_identity(u);
+        cJSON *o = team_identity(u);
         cJSON_AddBoolToObject(o, "is_captain", t && t->captain == u);
         cJSON_AddStringToObject(o, "state", t && t->match ? "IN_MATCH" : "IDLE");
         respond(c, RC_OK, NULL, o);
         return 0;
     }
-    if (!strcmp(cmd, "ATTACK") || !strcmp(cmd, "GAME_STATE"))
-        return match_command(c, req, !strcmp(cmd, "ATTACK"));
     if (!strcmp(cmd, "TEAM_CREATE"))
         return create_team(c, cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(req, "name")));
     if (!strcmp(cmd, "TEAM_LIST") || !strcmp(cmd, "PLAYER_LIST") ||
@@ -366,7 +365,7 @@ static int execute(Conn *c, const cJSON *req)
     return membership(c, u, t, invite, reply, cJSON_IsTrue(answer));
 }
 
-void cmd_game(Conn *c, const cJSON *req)
+void cmd_team(Conn *c, const cJSON *req)
 {
     match_timers();
     int error = execute(c, req);

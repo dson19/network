@@ -1,7 +1,8 @@
-#include "game.h"
+#include "match.h"
 #include "log.h"
 
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 /* 2 * slot + side gives A0 B0 A1 B1 A2 B2. */
@@ -229,7 +230,7 @@ void match_clear(void)
     }
 }
 
-int match_command(Conn *c, const cJSON *req, int attack)
+static int match_command(Conn *c, const cJSON *req, int attack)
 {
     Team *t = c->user->team;
     Match *m = t ? t->match : NULL;
@@ -274,4 +275,12 @@ int match_command(Conn *c, const cJSON *req, int attack)
     if (!remaining(m, enemy)) finish(m, enemy, "ELIMINATED");
     else next_turn(m);
     return 0;
+}
+
+void cmd_match(Conn *c, const cJSON *req)
+{
+    match_timers();
+    const char *cmd = cJSON_GetObjectItemCaseSensitive(req, "cmd")->valuestring;
+    int error = match_command(c, req, !strcmp(cmd, "ATTACK"));
+    if (error) respond(c, error, NULL, NULL);
 }
