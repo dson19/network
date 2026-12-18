@@ -18,7 +18,6 @@
 \usepackage{float}
 \usepackage{caption}
 \usepackage{seqsplit}
-\usepackage{collcell}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
 \usepackage[hidelinks]{hyperref}
@@ -37,9 +36,7 @@
 % Ô ví dụ message: chữ máy nhỏ, xuống dòng thủ công bằng \newline.
 \newcolumntype{E}[1]{>{\raggedright\arraybackslash\ttfamily\footnotesize}p{#1}}
 % Ô JSON: chỉ xuống dòng sau dấu phẩy giữa các trường; "key":~value luôn nằm trọn một dòng.
-\newcommand{\jsoncell}[1]{{\raggedright\arraybackslash\ttfamily\footnotesize #1}}
 \newcommand{\js}[1]{{\ttfamily #1}}
-\newcolumntype{J}[1]{>{\collectcell\jsoncell}p{#1}<{\endcollectcell}}
 % Ô response có cả JSON (bọc trong \cmd) và chữ giải thích lỗi.
 \newcolumntype{R}[1]{>{\raggedright\arraybackslash\footnotesize}p{#1}}
 % Gạch đầu dòng gọn trong ô bảng.
@@ -147,7 +144,7 @@ Sửa tàu (lệnh \cmd{REPAIR}) & 1/HP & -- & Tối đa 1000 HP; tàu đã ch�
 \end{itemize}
 
 \subsection{Đóng gói và cấu trúc message}
-Mỗi message là 1 object JSON UTF-8 trên 1 dòng, kết thúc bằng \cmd{\textbackslash r\textbackslash n}, tối đa 8192 byte. Có 3 loại message:
+Mỗi message là 1 object JSON UTF-8 trên 1 dòng, kết thúc bằng \cmd{\textbackslash r\textbackslash n}, tối đa 65.536 byte (tính cả CRLF). Có 3 loại message:
 
 \begin{table}[H]\centering\small
 \begin{tabularx}{\linewidth}{@{}P{0.15\linewidth} P{0.2\linewidth} L E{0.33\linewidth}@{}}
@@ -219,7 +216,15 @@ Event \newline (S$\rightarrow$C) & \cmd{type}, \cmd{evt}, \cmd{data} & Server t�
 
 \subsection{Chi tiết lệnh}
 
-Cột Response ghi response thành công và toàn bộ mã lỗi áp dụng cho từng lệnh. Các lỗi cú pháp xảy ra trước khi server xác định được lệnh được ghi riêng:
+Các quy tắc chung dưới đây áp dụng cho cả những dòng chỉ ghi lỗi riêng của lệnh.
+
+\begin{itemize}
+  \item Trước khi xét phiên, server trả \cmd{2000} cho dòng thiếu CR trước LF, JSON hoặc UTF-8 không hợp lệ, escape sai, cặp surrogate không hợp lệ, NUL, khóa trùng sau giải mã và lệnh không xác định.
+  \item Sau đó server kiểm tra phiên (\cmd{3001} hoặc \cmd{3002}) và tư cách tham gia trận với lệnh trong trận (\cmd{7001}). Trường thừa, thiếu trường bắt buộc hoặc sai kiểu trả \cmd{2000}. Các số nguyên phải là số thập phân có dấu trong phạm vi 32 bit, không có phần lẻ, số mũ hoặc số 0 thừa ở đầu.
+  \item Username dài 3--20 ký tự, gồm chữ cái ASCII, chữ số và dấu gạch dưới. Khi tra cứu và kiểm tra trùng, server bỏ qua khác biệt hoa thường. Mật khẩu phân biệt hoa thường, dài 6--64 ký tự ASCII từ \cmd{0x21} đến \cmd{0x7E}. Tài khoản bị khóa không đăng nhập được (\cmd{3003}).
+  \item Tên đội không được chứa ký tự điều khiển Unicode. Server kiểm tra điều này trước khi bỏ khoảng trắng Unicode hai đầu. Tên còn lại phải dài 1--30 điểm mã Unicode. So sánh tên sau khi cắt, phân biệt hoa thường, không chuẩn hóa Unicode.
+  \item Ba lệnh lấy danh sách chỉ nhận trường \cmd{cmd}. Server trả toàn bộ danh sách trong một response. Client chia trang hiển thị. Lỗi nội bộ hoặc response vượt giới hạn trả \cmd{9001}, không kèm \cmd{data}.
+\end{itemize}
 
 \begin{longtable}{@{}P{0.40\linewidth} R{0.54\linewidth}@{}}
 \toprule
@@ -228,13 +233,13 @@ Cột Response ghi response thành công và toàn bộ mã lỗi áp dụng cho
 \toprule
 \textbf{Trường hợp} & \textbf{Response message} \\
 \midrule\endhead
-Dòng không phải JSON, thiếu hoặc không nhận diện được \cmd{cmd} & \js{\{"type":~"res", "code":~2000, "msg":~"Syntax~error"\}} \\
-Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\{"type":~"res", "code":~2000, "msg":~"Syntax~error"\}} \\
+Dòng sai định dạng, JSON không hợp lệ, thiếu hoặc không nhận diện được \cmd{cmd} & \js{\{"type":~"res", "code":~2000, "msg":~"Syntax~error"\}} \\
+Message dài quá 65.536 byte (tính cả CRLF); server trả lỗi rồi đóng kết nối & \js{\{"type":~"res", "code":~2000, "msg":~"Syntax~error"\}} \\
 \bottomrule
 \caption{Lỗi cú pháp trước khi xác định lệnh}\label{tab:protocol-errors}
 \end{longtable}
 
-\begin{longtable}{@{}P{0.16\linewidth} J{0.32\linewidth} R{0.46\linewidth}@{}}
+\begin{longtable}{@{}P{0.16\linewidth} E{0.32\linewidth} R{0.46\linewidth}@{}}
 \toprule
 \textbf{Chức năng} & \multicolumn{1}{P{0.32\linewidth}}{\textbf{Request message}} & \textbf{Response message} \\
 \midrule\endfirsthead
@@ -244,12 +249,12 @@ Message dài quá 8192 byte; server trả lỗi rồi đóng kết nối & \js{\
 
 \normalfont Đăng ký \newline \cmd{REGISTER} &
 \{"cmd":~"REGISTER", "username":~"son", "password":~"Abc123"\} &
-\textit{Thành công, chưa tự đăng nhập:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~null\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3002} kết nối này đang đăng nhập\newline \cmd{3003} username hoặc password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
+\textit{Thành công, chưa tự đăng nhập:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~null\}\}}\newline \textit{Lỗi:}\newline \cmd{3002} kết nối này đang đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3003} username hoặc password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
 \midrule
 
 \normalfont Đăng nhập \newline \cmd{LOGIN} &
 \{"cmd":~"LOGIN", "username":~"son", "password":~"Abc123"\} &
-\textit{Thành công:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~null\}\}}\newline \textit{Thành công, đang có trận dở; server gửi tiếp \cmd{MATCH\_RESUME}:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~5\}\}}\newline \textit{Lỗi:}\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3002} kết nối này đã đăng nhập\newline \cmd{3003} username hoặc password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
+\textit{Thành công:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~null\}\}}\newline \textit{Thành công, đang có trận dở; server gửi tiếp \cmd{MATCH\_RESUME}:}\newline \js{\{"type":~"res", "code":~1000, "msg":~"OK", "data":~\{"user\_id":~1, "username":~"son", "team\_id":~5\}\}}\newline \textit{Lỗi:}\newline \cmd{3002} kết nối này đã đăng nhập\newline \cmd{2000} thiếu hoặc sai kiểu tham số\newline \cmd{3003} username hoặc password không hợp lệ\newline \cmd{9001} lỗi nội bộ \\
 \midrule
 
 \normalfont Đăng xuất \newline \cmd{LOGOUT} &
@@ -370,7 +375,7 @@ Ví dụ một tàu cùng đội: \cmd{\{"user\_id":1, "username":"son", "slot":
 
 Các thay đổi trong trận (mua, sửa, nạp đạn, tấn công, bỏ lượt, mất kết nối, kết nối lại, tàu bị hạ) dùng chung một event \cmd{MATCH\_UPDATE}; trường \cmd{action} cho biết chuyện gì vừa xảy ra.
 
-\begin{longtable}{@{}P{0.27\linewidth} J{0.65\linewidth}@{}}
+\begin{longtable}{@{}P{0.27\linewidth} E{0.65\linewidth}@{}}
 \toprule
 \textbf{Sự kiện} & \multicolumn{1}{P{0.65\linewidth}}{\textbf{Event message}} \\
 \midrule\endfirsthead
@@ -520,6 +525,8 @@ Khi khởi động, server nạp tài khoản từ \cmd{data/accounts.txt} vào 
 \begin{lstlisting}
 user_id|username|password_hash|salt
 \end{lstlisting}
+Nếu tài khoản bị khóa hoặc dùng số vòng PBKDF2 khác 100.000, server lưu thông tin bổ sung trong \cmd{data/accounts.txt.meta}. Khi chuyển máy, sao lưu cả thư mục \cmd{data} sau khi dừng server.
+
 Server tra tài khoản trong RAM khi đăng nhập. Phiên đăng nhập, đội, lời xin vào, lời thách đấu và trận đấu tồn tại trong RAM trong thời gian server chạy.
 
 Khi đăng ký hoặc đổi mật khẩu, server xử lý lần lượt từng thay đổi tài khoản. Luồng chính tạo bản danh sách đã cập nhật từ dữ liệu hiện có trong RAM. Luồng ghi file lưu bản này vào file tạm cùng thư mục, rồi dùng \cmd{rename()} để thay file tài khoản sau khi ghi và đóng file tạm thành công. Khi nhận kết quả thành công, luồng chính cập nhật danh sách trong RAM và trả \cmd{1000}. Nếu lưu thất bại, server giữ dữ liệu cũ và trả \cmd{9001}. Luồng chính xử lý thay đổi tài khoản tiếp theo sau khi xử lý kết quả của lần ghi trước.

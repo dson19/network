@@ -2,7 +2,7 @@
 #define PROTOCOL_H
 
 /* Giới hạn tính cả dấu kết thúc CRLF. */
-#define MAX_LINE_BYTES 8192      /* 1 message, tính cả \r\n */
+#define MAX_LINE_BYTES 65536      /* 1 message, tính cả \r\n */
 
 #define USERNAME_MIN 3
 #define USERNAME_MAX 20
@@ -49,7 +49,7 @@ const char *proto_default_msg(int code);
 /* 3-20 ký tự a-z A-Z 0-9 _ */
 int proto_valid_username(const char *s);
 
-/* 6-64 byte */
+/* 6-64 ký tự ASCII 0x21–0x7E */
 int proto_valid_password(const char *s);
 
 #endif

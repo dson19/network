@@ -50,5 +50,8 @@ int proto_valid_username(const char *s)
 int proto_valid_password(const char *s)
 {
     size_t n = strlen(s);
-    return n >= PASSWORD_MIN && n <= PASSWORD_MAX;
+    if (n < PASSWORD_MIN || n > PASSWORD_MAX) return 0;
+    for (size_t i = 0; i < n; i++)
+        if (s[i] < 0x21 || s[i] > 0x7e) return 0;
+    return 1;
 }

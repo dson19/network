@@ -332,7 +332,7 @@ static void shutdown_all(int sig)
     for (size_t fd = 0; fd < g_conns_cap; fd++) {
         Conn *conn = g_conns[fd];
         if (conn && conn->state != CS_CLOSING) {
-            session_force_logout(conn, "SHUTDOWN");
+            if (conn->user) session_force_logout(conn, "SHUTDOWN");
             conn_close(conn, "shutdown");
         }
     }

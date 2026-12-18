@@ -56,18 +56,16 @@ void challenge_cancel_all(Team *team)
     }
 }
 
-void challenge_list(Team *team, TeamPage *page)
+void challenge_list(Team *team, cJSON *data)
 {
-    cJSON *incoming = cJSON_AddArrayToObject(page->data, "incoming");
-    cJSON *outgoing = cJSON_AddArrayToObject(page->data, "outgoing");
-    int index = 0;
+    cJSON *incoming = cJSON_AddArrayToObject(data, "incoming");
+    cJSON *outgoing = cJSON_AddArrayToObject(data, "outgoing");
     for (Challenge *entry = challenges; entry; entry = entry->next) {
         if (entry->from != team && entry->to != team) continue;
-        if (index++ < page->offset) continue;
         int sent = entry->from == team;
         cJSON *row = team_info(sent ? entry->to : entry->from);
         cJSON_AddBoolToObject(row, "accepted", entry->accepted);
-        if (!team_page_append(page, sent ? outgoing : incoming, row)) break;
+        cJSON_AddItemToArray(sent ? outgoing : incoming, row);
     }
 }
 

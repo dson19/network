@@ -28,7 +28,7 @@ static const char *number_end(const char *p)
 }
 
 /* linebuf kết thúc dòng bằng NUL. cJSON không biểu diễn được NUL trong chuỗi. */
-static int valid_tokens(const char *p)
+static int valid_tokens(const char *p, int *integer_syntax)
 {
     int in_string = 0;
     while (*p) {
@@ -47,8 +47,11 @@ static int valid_tokens(const char *p)
         } else if ((unsigned char)*p < 0x20) {
             if (in_string || (*p != '\t' && *p != '\r')) return 0;
         } else if (!in_string && (*p == '-' || isdigit((unsigned char)*p))) {
-            p = number_end(p);
-            if (!p) return 0;
+            const char *end = number_end(p);
+            if (!end) return 0;
+            /* Số JSON hợp lệ vẫn có thể sai kiểu số nguyên của giao thức. */
+            if (strspn(p, "-0123456789") != (size_t)(end - p)) *integer_syntax = 0;
+            p = end;
             continue;
         }
         p++;
@@ -81,15 +84,28 @@ static int valid_utf8(const char *text, size_t len)
     return 1;
 }
 
-cJSON *request_parse(const char *line, size_t len)
+static int duplicate_keys(const cJSON *item)
 {
+    for (const cJSON *a = item->child; a; a = a->next) {
+        if (a->string) {
+            for (const cJSON *b = a->next; b; b = b->next)
+                if (!strcmp(a->string, b->string)) return 1;
+        }
+        if (a->child && duplicate_keys(a)) return 1;
+    }
+    return 0;
+}
+
+cJSON *request_parse(const char *line, size_t len, int *integer_syntax)
+{
+    *integer_syntax = 1;
     const char *end = line;
     cJSON *req = NULL;
-    if (len && valid_utf8(line, len) && valid_tokens(line))
+    if (len && valid_utf8(line, len) && valid_tokens(line, integer_syntax))
         req = cJSON_ParseWithLengthOpts(line, len, &end, 0);
     while (end < line + len && (*end == ' ' || *end == '\t' || *end == '\r'))
         end++;
-    if (!cJSON_IsObject(req) || end != line + len) {
+    if (!cJSON_IsObject(req) || end != line + len || duplicate_keys(req)) {
         cJSON_Delete(req);
         return NULL;
     }

@@ -5,6 +5,6 @@
 
 void cmd_challenge(Conn *conn, const cJSON *request);
 void challenge_cancel_all(Team *team);
-void challenge_list(Team *team, TeamPage *page);
+void challenge_list(Team *team, cJSON *data);
 
 #endif

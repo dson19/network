@@ -162,14 +162,42 @@ void team_clear(void)
     while (teams) team_cleanup(teams);
 }
 
-static int create_team(Conn *conn, const char *name)
+/* request_parse đã kiểm tra UTF-8. Chỉ đếm tới ký tự cuối không phải khoảng trắng. */
+static int team_name(const char *text, char *name)
 {
-    if (!name || !*name) return RC_SYNTAX_ERROR;
+    if (!text) return 0;
+    const unsigned char *p = (const unsigned char *)text;
+    const unsigned char *start = NULL, *end = NULL;
     int count = 0;
-    for (const unsigned char *s = (const unsigned char *)name; *s; s++) {
-        if (*s < 32) return RC_SYNTAX_ERROR;
-        if ((*s & 0xc0) != 0x80 && ++count > TEAM_NAME_MAX) return RC_SYNTAX_ERROR;
+    while (*p) {
+        const unsigned char *first = p;
+        unsigned cp = *p++;
+        if (cp >= 0xc0) {
+            cp &= cp < 0xe0 ? 31 : cp < 0xf0 ? 15 : 7;
+            while ((*p & 0xc0) == 0x80) cp = (cp << 6) | (*p++ & 63);
+        }
+        if (cp < 32 || (cp >= 0x7f && cp <= 0x9f)) return 0;
+        int space = cp == 32 || cp == 0xa0 || cp == 0x1680 ||
+                    (cp >= 0x2000 && cp <= 0x200a) || cp == 0x2028 ||
+                    cp == 0x2029 || cp == 0x202f || cp == 0x205f || cp == 0x3000;
+        if (!start && space) continue;
+        if (!start) start = first;
+        count++;
+        if (!space) {
+            if (count > TEAM_NAME_MAX) return 0;
+            end = p;
+        }
     }
+    if (!end) return 0;
+    memcpy(name, start, end - start);
+    name[end - start] = 0;
+    return 1;
+}
+
+static int create_team(Conn *conn, const char *text)
+{
+    char name[TEAM_NAME_MAX * 4 + 1];
+    if (!team_name(text, name)) return RC_SYNTAX_ERROR;
     if (conn->user->team) return RC_ALREADY_IN_TEAM;
     for (Team *team = teams; team; team = team->next)
         if (!strcmp(team->name, name)) return RC_TEAM_NAME_TAKEN;
@@ -185,51 +213,26 @@ static int create_team(Conn *conn, const char *name)
     return 0;
 }
 
-int team_page_append(TeamPage *page, cJSON *array, cJSON *row)
+static void list_teams(cJSON *data)
 {
-    char *text = cJSON_PrintUnformatted(row);
-    if (!text) {
-        cJSON_Delete(row);
-        page->error = RC_INTERNAL_ERROR;
-        return 0;
-    }
-    size_t bytes = strlen(text) + 1;  /* kể cả dấu phẩy */
-    free(text);
-    if (bytes > page->remaining) {
-        cJSON_Delete(row);
-        cJSON_AddNumberToObject(page->data, "next_offset", page->offset + page->count);
-        return 0;
-    }
-    cJSON_AddItemToArray(array, row);
-    page->remaining -= bytes;
-    page->count++;
-    return 1;
-}
-
-static void list_teams(TeamPage *page)
-{
-    cJSON *rows = cJSON_AddArrayToObject(page->data, "teams");
-    int index = 0;
+    cJSON *rows = cJSON_AddArrayToObject(data, "teams");
     for (Team *team = teams; team; team = team->next) {
-        if (index++ < page->offset) continue;
         cJSON *row = cJSON_CreateObject();
         cJSON_AddNumberToObject(row, "team_id", team->id);
         cJSON_AddStringToObject(row, "name", team->name);
         cJSON_AddItemToObject(row, "captain", player(team->captain));
         cJSON_AddNumberToObject(row, "size", team->size);
         cJSON_AddStringToObject(row, "state", team->match ? "IN_MATCH" : "IDLE");
-        if (!team_page_append(page, rows, row)) break;
+        cJSON_AddItemToArray(rows, row);
     }
 }
 
-static void list_join_requests(Team *team, TeamPage *page)
+static void list_join_requests(Team *team, cJSON *data)
 {
-    cJSON *rows = cJSON_AddArrayToObject(page->data, "requests");
-    int index = 0;
+    cJSON *rows = cJSON_AddArrayToObject(data, "requests");
     for (Pending *entry = pending; entry; entry = entry->next) {
         if (entry->team != team) continue;
-        if (index++ < page->offset) continue;
-        if (!team_page_append(page, rows, player(entry->user))) break;
+        cJSON_AddItemToArray(rows, player(entry->user));
     }
 }
 
@@ -237,12 +240,6 @@ void cmd_list(Conn *conn, const cJSON *request)
 {
     match_timers();
     const char *cmd = request_string(request, "cmd");
-    int offset = 0;
-    if (cJSON_GetObjectItemCaseSensitive(request, "offset") &&
-        (!request_int(request, "offset", &offset) || offset < 0)) {
-        respond(conn, RC_SYNTAX_ERROR, NULL, NULL);
-        return;
-    }
     Team *team = conn->user->team;
     int all_teams = strcmp(cmd, "TEAM_LIST") == 0;
     if (!all_teams && (!team || team->captain != conn->user)) {
@@ -250,19 +247,14 @@ void cmd_list(Conn *conn, const cJSON *request)
         return;
     }
 
-    /* Chừa chỗ cho khung response, tên mảng, next_offset và CRLF. */
-    TeamPage page = {
-        .data = cJSON_CreateObject(),
-        .offset = offset,
-        .remaining = MAX_LINE_BYTES - 128
-    };
+    cJSON *data = cJSON_CreateObject();
     if (all_teams)
-        list_teams(&page);
+        list_teams(data);
     else if (strcmp(cmd, "TEAM_JOIN_LIST") == 0)
-        list_join_requests(team, &page);
+        list_join_requests(team, data);
     else
-        challenge_list(team, &page);
-    respond(conn, page.error ? page.error : RC_OK, NULL, page.data);
+        challenge_list(team, data);
+    respond(conn, RC_OK, NULL, data);
 }
 
 static int join_request(Conn *conn, Team *team)

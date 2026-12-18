@@ -183,11 +183,14 @@ public:
     QString pilot() const { return name; }
     QString endpoint() const { return address + ":" + QString::number(port); }
     bool busy() const { return !pending.isEmpty(); }
+    static bool validPassword(const QString &password) {
+        return !password.contains(QChar::Null) && proto_valid_password(password.toUtf8().constData());
+    }
     Q_INVOKABLE void authenticate(bool signup, QString username, QString password) {
         if (!proto_valid_username(username.toUtf8().constData()) || username.contains(QChar::Null))
             return emit notice("Username needs 3–20 Latin letters, digits or underscores.");
-        if (!proto_valid_password(password.toUtf8().constData()) || password.contains(QChar::Null))
-            return emit notice("Password needs 6–64 bytes.");
+        if (!validPassword(password))
+            return emit notice("Use 6–64 printable ASCII characters without spaces.");
         if (busy()) return;
         forgetLogin();
         if (!signup) {
@@ -198,7 +201,12 @@ public:
     }
     Q_INVOKABLE void request(QString cmd, QVariantMap fields) {
         if (busy() || name.isEmpty()) return;
-        if (cmd == "CHANGE_PASSWORD") newSecret = fields.value("new_password").toString().toUtf8();
+        if (cmd == "CHANGE_PASSWORD") {
+            QString next = fields.value("new_password").toString();
+            if (!validPassword(fields.value("old_password").toString()) || !validPassword(next))
+                return emit notice("Use 6–64 printable ASCII characters without spaces.");
+            newSecret = next.toUtf8();
+        }
         sendRequest(cmd, QJsonObject::fromVariantMap(fields));
     }
     Q_INVOKABLE void logout() { sendRequest("LOGOUT"); }

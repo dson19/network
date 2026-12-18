@@ -7,6 +7,8 @@ RowLayout {
     spacing: 20
     property int tab: 0
     property var rows: []
+    property int page: 0
+    readonly property int pageSize: 10
     property var labels: !window.team ? ["Teams"] :
                          window.captain ? ["Teams", "Requests", "Challenges"] : ["Teams"]
     property var commands: !window.team ? ["TEAM_LIST"] :
@@ -19,6 +21,7 @@ RowLayout {
 
     function openTab(index) {
         tab = index
+        page = 0
         rows = []
         refresh = session.busy
         if (!refresh) session.request(commands[index], {})
@@ -32,10 +35,8 @@ RowLayout {
             if (session.busy) return
             if (kind === "CHALLENGE_LIST") {
                 for (var i=0; i<data.outgoing.length; i++) data.outgoing[i].sent = true
-                rows = rows.concat(data.incoming, data.outgoing)
-            } else rows = rows.concat(data.teams || data.requests || [])
-            if (data.next_offset !== undefined)
-                session.request(kind, {offset:data.next_offset})
+                rows = data.incoming.concat(data.outgoing)
+            } else rows = data.teams || data.requests || []
             return
         }
         var notices = {
@@ -72,13 +73,13 @@ RowLayout {
                 text: "Create your own team or ask to join one from the list."
                 Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#b1c6e0"
             }
-            Field { id: name; visible: !window.team; Layout.fillWidth: true; placeholderText: "Team name"; maximumLength: 30; onAccepted: create.clicked() }
+            Field { id: name; visible: !window.team; Layout.fillWidth: true; placeholderText: "Team name"; onAccepted: create.clicked() }
             Action {
                 id: create
                 visible: !window.team; text: "Create team"; primary: true; Layout.fillWidth: true
                 enabled: !session.busy && name.typed.trim().length > 0
                 onClicked: {
-                    var team = name.value().trim()
+                    var team = name.value()
                     if (!team || session.busy) return
                     session.request("TEAM_CREATE", {name:team})
                     name.clear()
@@ -148,9 +149,15 @@ RowLayout {
                 Action { text: modelData; primary: index === lobby.tab; enabled: !session.busy; onClicked: lobby.openTab(index) }
             }
         }
+        RowLayout {
+            visible: lobby.rows.length > lobby.pageSize
+            Action { text: "Previous"; enabled: lobby.page > 0; onClicked: lobby.page-- }
+            Text { color: "white"; text: (lobby.page + 1) + " / " + Math.ceil(lobby.rows.length / lobby.pageSize) }
+            Action { text: "Next"; enabled: (lobby.page + 1) * lobby.pageSize < lobby.rows.length; onClicked: lobby.page++ }
+        }
         ListView {
             Layout.fillHeight: true; Layout.fillWidth: true; clip: true; spacing: 9
-            model: lobby.rows
+            model: lobby.rows.slice(lobby.page * lobby.pageSize, (lobby.page + 1) * lobby.pageSize)
             ScrollBar.vertical: ScrollBar {}
             Text { anchors.centerIn: parent; visible: parent.count === 0; text: "Nothing here"; color: "#91a9ca" }
             delegate: Rectangle {

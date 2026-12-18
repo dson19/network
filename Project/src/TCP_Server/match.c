@@ -346,8 +346,7 @@ static int attack(Conn *conn, Match *match, Ship *from, int my_turn, const cJSON
 static int match_command(Conn *conn, const cJSON *request, const char *cmd)
 {
     Team *team = conn->user->team;
-    Match *match = team ? team->match : NULL;
-    if (!match) return RC_NOT_IN_MATCH;
+    Match *match = team->match;
     if (!strcmp(cmd, "GAME_STATE")) {
         cJSON *data = cJSON_CreateObject();
         cJSON_AddItemToObject(data, "state", match_snapshot(match, team));
@@ -397,7 +396,6 @@ static int match_command(Conn *conn, const cJSON *request, const char *cmd)
 
 void cmd_match(Conn *conn, const cJSON *request)
 {
-    match_timers();
     const char *cmd = request_string(request, "cmd");
     int error = match_command(conn, request, cmd);
     if (error) respond(conn, error, NULL, NULL);

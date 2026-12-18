@@ -96,10 +96,6 @@ int session_load_users(const char *accounts_path)
 
 void cmd_register(Conn *conn, const cJSON *request)
 {
-    if (conn->user) {
-        respond(conn, RC_ALREADY_LOGGED_IN, NULL, NULL);
-        return;
-    }
     const char *name = request_string(request, "username");
     const char *pw = request_string(request, "password");
     if (!name || !pw) {
@@ -135,10 +131,6 @@ void cmd_register(Conn *conn, const cJSON *request)
 
 void cmd_login(Conn *conn, const cJSON *request)
 {
-    if (conn->user) {
-        respond(conn, RC_ALREADY_LOGGED_IN, NULL, NULL);
-        return;
-    }
     const char *name = request_string(request, "username");
     const char *pw = request_string(request, "password");
     if (!name || !pw) {

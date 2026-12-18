@@ -15,13 +15,6 @@ typedef struct Team {
     struct Team *next;
 } Team;
 
-typedef struct {
-    cJSON *data;
-    int offset, count;
-    size_t remaining;
-    int error;
-} TeamPage;
-
 Team *team_find(int id);
 cJSON *player(User *user);
 cJSON *team_identity(User *user);
@@ -34,7 +27,5 @@ void team_clear_requests(Team *team);
 
 void cmd_team(Conn *conn, const cJSON *request);
 void cmd_list(Conn *conn, const cJSON *request);
-/* Nhận quyền sở hữu row. Trả 0 khi hết chỗ hoặc có lỗi. */
-int team_page_append(TeamPage *page, cJSON *array, cJSON *row);
 
 #endif
