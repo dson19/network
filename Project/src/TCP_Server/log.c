@@ -4,8 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
+#include "cJSON.h"
 #include "cache.h"
 #include "pool.h"
 
@@ -35,6 +37,44 @@ static void put(Str *s, const char *p, size_t n)
     memcpy(s->buf + s->len, p, n);
     s->len += n;
     s->buf[s->len] = '\0';
+}
+
+/* Dòng đã qua kiểm tra JSON. Giữ nguyên khoảng trắng và cách viết của client.
+ * Dùng cJSON để nhận cả khóa có escape và bỏ qua toàn bộ giá trị nhạy cảm. */
+char *log_mask_request(const char *line)
+{
+    Str result = {0};
+    const char *start = line;
+    const char *p = line;
+    while ((p = strchr(p, '"')) != NULL) {
+        const char *end;
+        cJSON *token = cJSON_ParseWithOpts(p, &end, 0);
+        if (!cJSON_IsString(token)) {
+            cJSON_Delete(token);
+            goto failed;
+        }
+        const char *key = token->valuestring;
+        p = end + strspn(end, " \t\r");
+        int secret = *p == ':' && (strcasestr(key, "password") ||
+                     !strcasecmp(key, "pass_hash") || !strcasecmp(key, "salt"));
+        cJSON_Delete(token);
+        if (!secret) continue;
+
+        p++;
+        p += strspn(p, " \t\r");
+        cJSON *value = cJSON_ParseWithOpts(p, &end, 0);
+        if (!value) goto failed;
+        cJSON_Delete(value);
+        put(&result, start, (size_t)(p - start));
+        put(&result, "\"***\"", 5);
+        start = p = end;
+    }
+    put(&result, start, strlen(start));
+    return result.buf;
+
+failed:
+    free(result.buf);
+    return strdup("?");
 }
 
 /* Như HW4: \r \n viết thành 2 ký tự; ký tự điều khiển và '$' đổi thành '?'. */

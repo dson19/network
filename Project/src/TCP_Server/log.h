@@ -13,6 +13,8 @@
 /* Cố định múi giờ Việt Nam. Gọi 1 lần trước khi tạo luồng. */
 void log_set_timezone(void);
 
+char *log_mask_request(const char *line);
+
 /* 1 request của client, kèm mã và msg của response. */
 void log_request(const Conn *c, int code, const char *msg);
 

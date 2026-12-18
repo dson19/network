@@ -15,10 +15,16 @@ int storage_load_users(storage_user_cb cb, void *arg);
 
 int storage_user_get_credentials(int64_t user_id, uint8_t salt[SALT_LEN],
                                  uint8_t hash[HASH_LEN], int *iterations);
-int storage_user_create(const char *username, const uint8_t hash[HASH_LEN],
-                        const uint8_t salt[SALT_LEN], int iterations,
-                        int64_t *out_id);
-int storage_change_password(int64_t id, const uint8_t *previous, const uint8_t *hash,
-                            const uint8_t *salt, int cost);
+
+int storage_hash_matches(int64_t id, const uint8_t *hash);
+
+typedef struct Account Account;
+
+/* Main chuẩn bị và công bố danh sách. Writer chỉ đọc bản đang chờ ghi. */
+int storage_prepare(Account **out, int64_t *id, const char *name, const uint8_t *previous,
+                    const uint8_t *hash, const uint8_t *salt, int iterations);
+int storage_save(const Account *pending);
+void storage_commit(Account *pending);
+void storage_discard(Account *pending);
 
 #endif

@@ -14,16 +14,16 @@
  */
 typedef enum {
     /* chạy trên thread pool */
-    JOB_VERIFY_LOGIN,     /* in: user_id (0 = không tồn tại), pw      out: ok */
+    JOB_VERIFY_LOGIN,     /* Kiểm tra mật khẩu đăng nhập */
     JOB_CHANGE_PASSWORD,
-    JOB_HASH_NEW,         /* in: pw, iterations                         out: salt, hash */
+    JOB_HASH_NEW,         /* Băm mật khẩu đăng ký */
     /* chạy trên luồng ghi file */
-    JOB_W_INSERT_USER,    /* in: username, salt, hash, iterations       out: out_id */
+    JOB_W_INSERT_USER,    /* Ghi danh sách có tài khoản mới */
     JOB_W_PASSWORD,
-    JOB_W_LOG             /* in: text                      (không trả kết quả) */
+    JOB_W_LOG             /* Ghi log, không trả kết quả */
 } JobType;
 
-enum { JOB_STATUS_OK = 0, JOB_STATUS_CONSTRAINT = 1, JOB_STATUS_ERROR = -1 };
+enum { JOB_STATUS_OK = 0, JOB_STATUS_ERROR = -1 };
 
 typedef struct Job {
     JobType  type;
@@ -42,10 +42,19 @@ typedef struct Job {
 
     int      status;          /* JOB_STATUS_* */
     int      ok;              /* kết quả so sánh mật khẩu */
-    int64_t  out_id;
+    struct Account *snapshot;    /* bản chờ ghi, chuyển cho storage khi ghi thành công */
 
     struct Job *next;
 } Job;
+
+typedef struct {
+    Job *head, *tail;
+    int  len;
+} JobQueue;
+
+/* Bên gọi giữ mutex khi hàng đợi được chia sẻ giữa các luồng. */
+void job_queue_push(JobQueue *queue, Job *job);
+Job *job_queue_pop(JobQueue *queue);
 
 /* Khởi động các luồng. *event_fd: fd để theo dõi bằng poll. */
 int  pool_start(const Config *cfg, int *event_fd);

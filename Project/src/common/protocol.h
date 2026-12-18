@@ -11,15 +11,36 @@
 
 /* Mã kết quả theo mục Giao thức trong report. */
 enum {
-    RC_OK                 = 1000,
+    RC_OK                   = 1000,
 
-    RC_SYNTAX_ERROR       = 2000,
+    RC_SYNTAX_ERROR         = 2000,
 
-    RC_NOT_LOGGED_IN      = 3001,
-    RC_ALREADY_LOGGED_IN  = 3002,
-    RC_WRONG_CREDENTIALS  = 3003,
+    RC_NOT_LOGGED_IN        = 3001,
+    RC_ALREADY_LOGGED_IN    = 3002,
+    RC_INVALID_CREDENTIALS  = 3003,
 
-    RC_INTERNAL_ERROR      = 9001
+    RC_NOT_CAPTAIN          = 4002,
+
+    RC_TEAM_NOT_FOUND       = 5001,
+    RC_TEAM_NAME_TAKEN      = 5002,
+    RC_ALREADY_IN_TEAM      = 5004,
+    RC_TEAM_UNAVAILABLE     = 5006,
+    RC_NOT_A_MEMBER         = 5008,
+    RC_REQUEST_NOT_FOUND    = 5009,
+    RC_ALREADY_PENDING      = 5010,
+
+    RC_CHALLENGE_NOT_FOUND  = 6002,
+    RC_SAME_TEAM            = 6003,
+
+    RC_NOT_IN_MATCH         = 7001,
+    RC_INVALID_TURN         = 7002,
+    RC_NOT_ENOUGH_COIN      = 7004,
+    RC_CAPACITY_FULL        = 7005,
+    RC_INVALID_ATTACK       = 7007,
+    RC_NO_RESERVE           = 7009,
+    RC_HP_FULL              = 7010,
+
+    RC_INTERNAL_ERROR       = 9001,
 };
 
 /* msg mặc định của từng mã; "Error" nếu mã chưa có trong bảng. */

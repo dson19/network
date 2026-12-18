@@ -13,6 +13,7 @@ void cmd_logout(Conn *c, const cJSON *req);
 
 /* Kết quả từ thread pool / luồng ghi file. Hàm giải phóng job hoặc gửi tiếp. */
 void session_on_result(Job *job);
+int session_saving(void);
 
 /* Kết nối sắp đóng: hủy phiên nếu có. */
 void session_on_close(Conn *c);

@@ -28,10 +28,14 @@ RowLayout {
     })
     function receive(kind, data) {
         if (kind === commands[tab]) {
+            // An event may already have started a fresh list request.
+            if (session.busy) return
             if (kind === "CHALLENGE_LIST") {
                 for (var i=0; i<data.outgoing.length; i++) data.outgoing[i].sent = true
-                rows = data.incoming.concat(data.outgoing)
-            } else rows = data.teams || data.requests || []
+                rows = rows.concat(data.incoming, data.outgoing)
+            } else rows = rows.concat(data.teams || data.requests || [])
+            if (data.next_offset !== undefined)
+                session.request(kind, {offset:data.next_offset})
             return
         }
         var notices = {

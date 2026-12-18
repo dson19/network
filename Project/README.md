@@ -30,6 +30,12 @@ Client chạy trực tiếp trên cùng máy có thể kết nối đến `127.0
 
 Tạo tài khoản rồi đăng nhập để mở sảnh chờ. Nút **Đăng xuất** đưa bạn về màn hình đăng nhập.
 
+## Danh sách dài
+
+Với `TEAM_LIST`, `TEAM_JOIN_LIST` và `CHALLENGE_LIST`, client gửi lệnh như cũ để lấy trang đầu. Nếu `data` có `next_offset`, client gửi lại cùng lệnh với `offset` bằng giá trị đó. Trang cuối không có `next_offset`. Client Qt tự ghép các trang. Mỗi message vẫn tối đa 8192 byte kể cả CRLF.
+
+`offset` là số phần tử cần bỏ qua trong danh sách hiện tại. Với thách đấu, server đếm chung cả hai hướng. Giá trị âm hoặc sai kiểu trả `2000`. Nếu danh sách thay đổi giữa hai lần đọc, dùng Refresh để lấy lại từ đầu.
+
 ## Dừng
 
 ```bash

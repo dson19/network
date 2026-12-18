@@ -69,6 +69,60 @@ class Session : public QObject {
         emit notice(reconnect ? message + " Reconnecting…" : message);
     }
 
+    static QString errorMessage(const QString &cmd, int code, const QString &message) {
+        if (code == RC_INVALID_CREDENTIALS) {
+            if (cmd == "REGISTER") return "This username is not available.";
+            return "Invalid username or password.";
+        }
+        static const QHash<int, QString> friendly = {
+            {RC_NOT_CAPTAIN, "Only the captain can do that."},
+            {RC_TEAM_NOT_FOUND, "Team not found."},
+            {RC_TEAM_NAME_TAKEN, "That team name is already taken."},
+            {RC_ALREADY_IN_TEAM, "You are already in a team."},
+            {RC_TEAM_UNAVAILABLE, "That team is not available right now."},
+            {RC_NOT_A_MEMBER, "That pilot is not in your team."},
+            {RC_REQUEST_NOT_FOUND, "That request no longer exists."},
+            {RC_ALREADY_PENDING, "You already have a pending request."},
+            {RC_CHALLENGE_NOT_FOUND, "That challenge is no longer available."},
+            {RC_SAME_TEAM, "You cannot challenge your own team."},
+            {RC_INVALID_TURN, "It is not your turn."},
+            {RC_NOT_ENOUGH_COIN, "Not enough coin."},
+            {RC_CAPACITY_FULL, "No free slot for that item."},
+            {RC_INVALID_ATTACK, "Invalid target or weapon."},
+            {RC_NO_RESERVE, "No reserve ammo left."},
+            {RC_HP_FULL, "HP is already full."}
+        };
+        return friendly.value(code, QString("%1 (%2)").arg(message).arg(code));
+    }
+
+    void handleResponse(const QJsonObject &reply) {
+        deadline.stop();
+        auto cmd = pending;
+        pending.clear();
+        int code = reply["code"].toInt();
+        if (code == RC_OK) {
+            if (cmd == "LOGIN") {
+                name = reply["data"].toObject()["username"].toString();
+                if (name.isEmpty()) return reset("Missing account information.", false);
+                resuming = false;
+                retryDelay = 1000;
+            }
+            if (cmd == "CHANGE_PASSWORD") loginSecret = newSecret;
+            if (cmd == "REGISTER") emit registered();
+            if (cmd == "LOGOUT") {
+                forgetLogin();
+                name.clear();
+            }
+        } else {
+            if (cmd == "LOGIN") forgetLogin();
+            emit notice(errorMessage(cmd, code, reply["msg"].toString()));
+        }
+        newSecret.fill(0);
+        newSecret.clear();
+        emit changed();
+        if (code == RC_OK) emit message(cmd, reply["data"].toObject().toVariantMap());
+    }
+
     void receive() {
         char bytes[4096];
         int n = net_read(fd, bytes, sizeof bytes);
@@ -77,7 +131,8 @@ class Session : public QObject {
         int end;
         while ((end = incoming.indexOf('\n')) >= 0) {
             if (end >= MAX_LINE_BYTES) return reset("Response too long.");
-            auto reply = QJsonDocument::fromJson(incoming.left(end)).object();
+            if (end == 0 || incoming.at(end - 1) != '\r') return reset("Invalid message terminator.");
+            auto reply = QJsonDocument::fromJson(incoming.left(end - 1)).object();
             incoming.remove(0, end + 1);
             if (reply["type"] == "evt") {
                 if (reply["evt"] == "FORCE_LOGOUT") return reset("Your session has ended.", false);
@@ -85,42 +140,8 @@ class Session : public QObject {
                 continue;
             }
             if (reply["type"] != "res" || pending.isEmpty()) return reset("Invalid response.");
-            deadline.stop();
-            auto cmd = pending;
-            pending.clear();
-            int code = reply["code"].toInt();
-            if (code == RC_OK) {
-                if (cmd == "LOGIN") {
-                    name = reply["data"].toObject()["username"].toString();
-                    if (name.isEmpty()) return reset("Missing account information.", false);
-                    resuming = false;
-                    retryDelay = 1000;
-                }
-                if (cmd == "CHANGE_PASSWORD") loginSecret = newSecret;
-                if (cmd == "REGISTER") emit registered();
-                if (cmd == "LOGOUT") {
-                    forgetLogin();
-                    name.clear();
-                }
-            } else {
-                if (cmd == "LOGIN") forgetLogin();
-                static const QHash<int, QString> friendly = {
-                    {4002, "Only the captain can do that."}, {5001, "Team not found."},
-                    {5002, "That team name is already taken."}, {5004, "You are already in a team."},
-                    {5006, "That team is not available right now."}, {5008, "That pilot is not in your team."},
-                    {5009, "That request no longer exists."}, {5010, "You already have a pending request."},
-                    {6002, "That challenge is no longer available."}, {6003, "You cannot challenge your own team."},
-                    {7002, "It is not your turn."}, {7004, "Not enough coin."}, {7005, "No free slot for that item."},
-                    {7007, "Invalid target or weapon."}, {7009, "No reserve ammo left."}, {7010, "HP is already full."}
-                };
-                emit notice(cmd == "REGISTER" && code == RC_WRONG_CREDENTIALS ? "This username is not available." :
-                            code == RC_WRONG_CREDENTIALS ? "Invalid username or password." :
-                            friendly.value(code, QString("%1 (%2)").arg(reply["msg"].toString()).arg(code)));
-            }
-            newSecret.fill(0);
-            newSecret.clear();
-            emit changed();
-            if (code == RC_OK) emit message(cmd, reply["data"].toObject().toVariantMap());
+            handleResponse(reply);
+            if (fd < 0) return;
         }
         if (incoming.size() >= MAX_LINE_BYTES) reset("Response too long.");
     }
