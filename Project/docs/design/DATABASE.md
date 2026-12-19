@@ -109,16 +109,9 @@ Các luật về đội (mỗi người 1 đội, tối đa 3 người, đúng 1
 
 **Dung lượng RAM:** mỗi user trong cache khoảng 64 byte. 100.000 user tốn khoảng 6 MB, không đáng kể.
 
-### 2.3. Khi ghi DB bị lỗi
+### 2.3. Khi lưu tài khoản bị lỗi
 
-Mọi ràng buộc đều đã được kiểm tra trên RAM trước khi ghi, nên lỗi ghi chỉ có thể đến từ ổ đĩa (đầy, hỏng, mất quyền ghi). Khi đó:
-
-1. DB writer ghi log dòng `SERVER` loại `DB_ERROR`, kèm câu lệnh bị lỗi.
-2. DB writer **thử lại 3 lần**, mỗi lần cách nhau 100 ms.
-3. Vẫn lỗi: server chuyển sang **chế độ chỉ đọc**:
-   - Mọi lệnh làm thay đổi dữ liệu lâu dài (đăng ký, đổi mật khẩu, khóa tài khoản, sửa câu hỏi) bị từ chối với mã `9001`.
-   - Đội và trận nằm trong RAM nên vẫn chơi tiếp bình thường.
-   - Ghi log dòng `SERVER` loại `DB_READONLY` để admin biết mà xử lý.
+Luồng ghi xử lý mỗi yêu cầu một lần. Nếu lưu thất bại, server giữ dữ liệu cũ, trả mã `9001` và tiếp tục xử lý yêu cầu tiếp theo trong hàng đợi.
 
 ### 2.4. Tắt server an toàn
 

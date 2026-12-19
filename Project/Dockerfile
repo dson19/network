@@ -6,7 +6,7 @@ WORKDIR /build
 
 FROM toolchain AS server-build
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libsqlite3-dev libssl-dev \
+    && apt-get install -y --no-install-recommends libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY Makefile .
 COPY src/ src/
@@ -22,7 +22,7 @@ RUN QT_SELECT=qt5 make -j"$(nproc)" client
 
 FROM debian:trixie-slim AS server
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libsqlite3-0 libssl3t64 tzdata \
+    && apt-get install -y --no-install-recommends libssl3t64 tzdata \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server-build /build/server .

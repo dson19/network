@@ -5,118 +5,95 @@
 
 #include "log.h"
 #include "protocol.h"
+#include "request.h"
+#include "challenge.h"
 #include "session.h"
+#include "team.h"
+#include "match.h"
 
 typedef void (*Handler)(Conn *c, const cJSON *req);
 
 /* need_login = 1: chưa đăng nhập thì trả 3001 trước khi xét tham số. */
-static const struct {
+typedef struct {
     const char *name;
     int         need_login;
     Handler     fn;
-} COMMANDS[] = {
-    { "REGISTER",        0, cmd_register },
-    { "LOGIN",           0, cmd_login },
-    { "LOGOUT",          1, cmd_logout },
+    const char *fields[3];   /* ngoài cmd, kể cả trường tùy chọn */
+} Command;
+
+static const Command COMMANDS[] = {
+    { "REGISTER",          0, cmd_register, { "username", "password" } },
+    { "LOGIN",             0, cmd_login, { "username", "password" } },
+    { "CHANGE_PASSWORD",   1, cmd_change_password, { "old_password", "new_password" } },
+    { "WHOAMI",            1, cmd_team, { NULL } },
+    { "TEAM_CREATE",       1, cmd_team, { "name" } },
+    { "TEAM_LIST",         1, cmd_list, { NULL } },
+    { "TEAM_JOIN_REQUEST", 1, cmd_team, { "team_id" } },
+    { "TEAM_JOIN_LIST",    1, cmd_list, { NULL } },
+    { "TEAM_JOIN_REPLY",   1, cmd_team, { "user_id", "accept" } },
+    { "TEAM_KICK",         1, cmd_team, { "user_id" } },
+    { "TEAM_DELETE",       1, cmd_team, { NULL } },
+    { "CHALLENGE_SEND",    1, cmd_challenge, { "team_id" } },
+    { "CHALLENGE_LIST",    1, cmd_list, { NULL } },
+    { "CHALLENGE_REPLY",   1, cmd_challenge, { "team_id", "accept" } },
+    { "CHALLENGE_CANCEL",  1, cmd_challenge, { "team_id" } },
+    { "CHALLENGE_START",   1, cmd_challenge, { "team_id" } },
+    { "GAME_STATE",        1, cmd_match, { NULL } },
+    { "BUY",               1, cmd_match, { "item", "qty" } },
+    { "REPAIR",            1, cmd_match, { "hp" } },
+    { "RELOAD",            1, cmd_match, { "index" } },
+    { "ATTACK",            1, cmd_match, { "target", "indexes", "missiles" } },
+    { "LOGOUT",            1, cmd_logout, { NULL } },
 };
 
-static void mask_passwords(cJSON *object)
+static const Command *find_command(const char *name)
 {
-    cJSON *it = object->child;
-    while (it) {
-        cJSON *next = it->next;
-        if (it->string && strcasestr(it->string, "password")) {
-            cJSON *mask = cJSON_CreateString("***");
-            if (mask && (mask->string = strdup(it->string)) != NULL) {
-                cJSON_ReplaceItemViaPointer(object, it, mask);
-            } else {
-                cJSON_Delete(mask);
-                cJSON_Delete(cJSON_DetachItemViaPointer(object, it));
-            }
-        } else if (it->child) {
-            mask_passwords(it);
-        }
-        it = next;
-    }
+    if (!name) return NULL;
+    for (size_t i = 0; i < sizeof COMMANDS / sizeof *COMMANDS; i++)
+        if (strcmp(COMMANDS[i].name, name) == 0)
+            return &COMMANDS[i];
+    return NULL;
 }
 
-static char *masked_text(const cJSON *req)
+static int allowed_fields(const Command *command, const cJSON *request)
 {
-    cJSON *copy = cJSON_Duplicate(req, 1);
-    if (!copy)
-        return strdup("?");
-    mask_passwords(copy);
-    char *s = cJSON_PrintUnformatted(copy);
-    cJSON_Delete(copy);
-    return s ? s : strdup("?");
-}
-
-/* cJSON lưu chuỗi kết thúc bằng NUL; không chấp nhận NUL trong JSON đầu vào. */
-static int valid_json_text(const char *text, size_t len)
-{
-    const unsigned char *bytes = (const unsigned char *)text;
-    for (size_t i = 0; i < len; ) {
-        unsigned char first = bytes[i++];
-        if (first == 0)
-            return 0;
-        if (first == '\\' && i < len) {
-            if (bytes[i] == '\\')
-                i++;
-            else if (len - i >= 5 && memcmp(bytes + i, "u0000", 5) == 0)
-                return 0;
-        }
-        if (first < 0x80)
-            continue;
-        if (first < 0xc2 || first > 0xf4)
-            return 0;
-        size_t tails = first < 0xe0 ? 1 : (first < 0xf0 ? 2 : 3);
-        if (tails > len - i)
-            return 0;
-        unsigned char second = bytes[i];
-        if ((first == 0xe0 && second < 0xa0) || (first == 0xed && second >= 0xa0) ||
-            (first == 0xf0 && second < 0x90) || (first == 0xf4 && second >= 0x90))
-            return 0;
-        for (size_t tail = 0; tail < tails; tail++)
-            if ((bytes[i++] & 0xc0) != 0x80)
-                return 0;
+    for (const cJSON *field = request->child; field; field = field->next) {
+        if (!strcmp(field->string, "cmd")) continue;
+        size_t i = 0;
+        while (i < 3 && command->fields[i] && strcmp(field->string, command->fields[i])) i++;
+        if (i == 3 || !command->fields[i]) return 0;
     }
     return 1;
 }
 
-void dispatch_line(Conn *c, const char *line, size_t len)
+void dispatch_line(Conn *conn, const char *line, size_t len)
 {
-    free(c->req_text);
-    c->req_text = NULL;
-
-    const char *end = line;
-    cJSON *req = valid_json_text(line, len) ? cJSON_ParseWithLengthOpts(line, len, &end, 0) : NULL;
-    while (end < line + len && (*end == ' ' || *end == '\t' || *end == '\r'))
-        end++;
-    if (!cJSON_IsObject(req) || end != line + len) {
-        /* Không ghi nguyên dòng vào log vì có thể chứa mật khẩu. */
-        c->req_text = strdup("(invalid JSON)");
-        respond(c, RC_SYNTAX_ERROR, NULL, NULL);
-        cJSON_Delete(req);
+    free(conn->req_text);
+    int integer_syntax;
+    cJSON *request = request_parse(line, len, &integer_syntax);
+    if (!request) {
+        /* Dòng lỗi có thể chứa mật khẩu. */
+        conn->req_text = strdup("(invalid JSON)");
+        respond(conn, RC_SYNTAX_ERROR, NULL, NULL);
         return;
     }
-    c->req_text = masked_text(req);
 
-    const cJSON *cmd = cJSON_GetObjectItemCaseSensitive(req, "cmd");
-    const char *name = cJSON_IsString(cmd) ? cmd->valuestring : NULL;
-    size_t found = sizeof COMMANDS / sizeof *COMMANDS;
-    for (size_t i = 0; name && i < sizeof COMMANDS / sizeof *COMMANDS; i++)
-        if (strcmp(COMMANDS[i].name, name) == 0)
-            found = i;
-
-    if (found == sizeof COMMANDS / sizeof *COMMANDS) {
-        respond(c, RC_SYNTAX_ERROR, NULL, NULL);
-    } else {
-        if (COMMANDS[found].need_login && c->user == NULL)
-            respond(c, RC_NOT_LOGGED_IN, NULL, NULL);
-        else
-            COMMANDS[found].fn(c, req);
-    }
-    cJSON_Delete(req);
+    conn->req_text = log_mask_request(line);
+    const Command *command = find_command(request_string(request, "cmd"));
+    if (command && command->fn == cmd_match) match_timers();
+    if (!command)
+        respond(conn, RC_SYNTAX_ERROR, NULL, NULL);
+    else if (command->need_login && !conn->user)
+        respond(conn, RC_NOT_LOGGED_IN, NULL, NULL);
+    else if (!command->need_login && conn->user)
+        respond(conn, RC_ALREADY_LOGGED_IN, NULL, NULL);
+    else if (command->fn == cmd_match && (!conn->user->team || !conn->user->team->match))
+        respond(conn, RC_NOT_IN_MATCH, NULL, NULL);
+    else if (!integer_syntax || !allowed_fields(command, request))
+        respond(conn, RC_SYNTAX_ERROR, NULL, NULL);
+    else
+        command->fn(conn, request);
+    cJSON_Delete(request);
 }
 
 void respond(Conn *c, int code, const char *msg, cJSON *data)

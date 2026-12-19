@@ -41,3 +41,5 @@
 [08/12/2026 23:46:39]$127.0.0.1:53130$ngohuy${"cmd":"LOGIN","password":"***","username":"ngohuy"}$1000 OK
 [08/12/2026 23:46:44]$127.0.0.1:53130$ngohuy${"cmd":"LOGOUT"}$1000 OK
 [08/12/2026 23:46:47]$127.0.0.1:53130$DISCONNECT closed
+[16/12/2026 08:22:46]$SERVER$START port=5500
+[18/12/2026 22:05:15]$SERVER$SHUTDOWN signal=15

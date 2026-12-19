@@ -15,7 +15,6 @@ void config_defaults(Config *cfg)
     cfg->read_workers = 2;
     cfg->job_queue_max = 10000;
     strcpy(cfg->accounts_path, "data/accounts.txt");
-    strcpy(cfg->db_path, "data/game.db");
     strcpy(cfg->log_path, "logs/server.log");
     cfg->pbkdf2_iterations = 100000;
 }
@@ -94,8 +93,6 @@ int config_load(Config *cfg, const char *path, int must_exist)
             bad = parse_int(val, 1, 1000000, &n) || ((cfg->job_queue_max = (int)n), 0);
         else if (strcmp(key, "accounts_path") == 0)
             bad = set_str(cfg->accounts_path, sizeof cfg->accounts_path, val);
-        else if (strcmp(key, "db_path") == 0)
-            bad = set_str(cfg->db_path, sizeof cfg->db_path, val);
         else if (strcmp(key, "log_path") == 0)
             bad = set_str(cfg->log_path, sizeof cfg->log_path, val);
         else if (strcmp(key, "pbkdf2_iterations") == 0)

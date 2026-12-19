@@ -8,10 +8,12 @@
 /* Các lệnh tài khoản và phiên. */
 void cmd_register(Conn *c, const cJSON *req);
 void cmd_login(Conn *c, const cJSON *req);
+void cmd_change_password(Conn *c, const cJSON *req);
 void cmd_logout(Conn *c, const cJSON *req);
 
-/* Kết quả từ thread pool / DB writer. Hàm giải phóng job hoặc gửi tiếp. */
+/* Kết quả từ thread pool / luồng ghi file. Hàm giải phóng job hoặc gửi tiếp. */
 void session_on_result(Job *job);
+int session_saving(void);
 
 /* Kết nối sắp đóng: hủy phiên nếu có. */
 void session_on_close(Conn *c);

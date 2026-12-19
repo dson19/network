@@ -6,7 +6,6 @@
 #include <inttypes.h>
 #include <limits.h>
 #include <pthread.h>
-#include <sqlite3.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,22 +14,21 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-typedef struct Account {
+struct Account {
     int64_t id;
     char name[USERNAME_MAX + 1];
     uint8_t salt[SALT_LEN], hash[HASH_LEN];
-    int iterations, admin, locked;
+    int iterations, locked;
     struct Account *next;
-} Account;
+};
 
 static Account *accounts;
 static int64_t highest_id;
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static char filename[PATH_MAX];
 static int lock_fd = -1;
-/* The report's four columns omit historical hash costs and access flags.
- * Key this auxiliary information by salt so an interrupted password rotation
- * cannot change the interpretation of the previous snapshot. */
+/* Gắn số vòng băm và cờ khóa với salt. Nếu đổi mật khẩu bị gián đoạn,
+ * metadata mới không làm thay đổi cách đọc bản tài khoản cũ. */
 static char metadata_path[PATH_MAX + 16];
 
 static Account *by_id(int64_t id)
@@ -40,7 +38,7 @@ static Account *by_id(int64_t id)
     return NULL;
 }
 
-int storage_user_find(const char *name, int64_t *id)
+static int storage_user_find(const char *name, int64_t *id)
 {
     for (Account *a = accounts; a; a = a->next)
         if (strcasecmp(name, a->name) == 0) {
@@ -84,11 +82,10 @@ static int unhex(uint8_t *out, size_t n, const char *s)
     return 0;
 }
 
-/* Keep historical attributes for non-default accounts. A row belongs to one
- * credential generation, so it is safe to publish it before accounts.txt. */
+/* Chỉ tài khoản có thông số khác mặc định mới cần thêm metadata. */
 static int save_meta(const Account *a)
 {
-    if (a->iterations == 100000 && !a->admin && !a->locked) return 0;
+    if (a->iterations == 100000 && !a->locked) return 0;
     char tmp[sizeof metadata_path + 16];
     snprintf(tmp, sizeof tmp, "%s.XXXXXX", metadata_path);
     int fd = mkstemp(tmp);
@@ -107,8 +104,8 @@ static int save_meta(const Account *a)
     if (out) {
         char salt[2*SALT_LEN+1];
         hex(salt, a->salt, SALT_LEN);
-        if (fprintf(out, "%" PRId64 "|%s|%d|%d|%d\n", a->id, salt, a->iterations,
-                    a->admin, a->locked) < 0 || fflush(out) || fsync(fd)) ok = 0;
+        if (fprintf(out, "%" PRId64 "|%s|%d|%d\n", a->id, salt, a->iterations,
+                    a->locked) < 0 || fflush(out) || fsync(fd)) ok = 0;
         if (fclose(out)) ok = 0;
     } else close(fd);
     if (ok && rename(tmp, metadata_path) == 0) return 0;
@@ -124,20 +121,21 @@ static int load_meta(void)
     int ok = 1;
     while (fgets(line, sizeof line, f)) {
         int64_t id;
-        int cost, admin, locked;
+        int cost, locked;
         char encoded[33], extra;
         uint8_t salt[SALT_LEN];
-        if (sscanf(line, "%" SCNd64 "|%32[0-9a-f]|%d|%d|%d %c",
-                   &id, encoded, &cost, &admin, &locked, &extra) != 5 ||
-            unhex(salt, SALT_LEN, encoded) || cost < 1 ||
-            (admin != 0 && admin != 1) || (locked != 0 && locked != 1)) {
+        /* Dữ liệu cũ có thêm một cờ trước cờ khóa. */
+        if ((sscanf(line, "%" SCNd64 "|%32[0-9a-f]|%d|%d %c",
+                    &id, encoded, &cost, &locked, &extra) != 4 &&
+             sscanf(line, "%" SCNd64 "|%32[0-9a-f]|%d|%*1[01]|%d %c",
+                    &id, encoded, &cost, &locked, &extra) != 4) ||
+            unhex(salt, SALT_LEN, encoded) || cost < 1 || (locked != 0 && locked != 1)) {
             ok = 0;
             break;
         }
         Account *a = by_id(id);
         if (a && memcmp(salt, a->salt, SALT_LEN) == 0) {
             a->iterations = cost;
-            a->admin = admin;
             a->locked = locked;
         }
     }
@@ -146,7 +144,7 @@ static int load_meta(void)
     return ok ? 0 : -1;
 }
 
-static int snapshot(void)
+static int snapshot(const Account *head)
 {
     char tmp[PATH_MAX + 16];
     snprintf(tmp, sizeof tmp, "%s.XXXXXX", filename);
@@ -154,7 +152,7 @@ static int snapshot(void)
     if (fd < 0) return -1;
     FILE *f = fdopen(fd, "w");
     int ok = f != NULL;
-    for (Account *a = accounts; ok && a; a = a->next) {
+    for (const Account *a = head; ok && a; a = a->next) {
         char h[HASH_LEN*2+1], s[SALT_LEN*2+1];
         hex(h, a->hash, HASH_LEN);
         hex(s, a->salt, SALT_LEN);
@@ -192,38 +190,7 @@ static int load_text(FILE *f)
     return ferror(f) ? -1 : rc;
 }
 
-static int import_legacy(const char *path)
-{
-    if (access(path, F_OK) != 0) return errno == ENOENT ? 0 : -1;
-    sqlite3 *db = NULL;
-    sqlite3_stmt *st = NULL;
-    int ok = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK &&
-        sqlite3_prepare_v2(db, "SELECT id,username,pass_hash,salt,iterations,role,locked FROM users",
-                           -1, &st, NULL) == SQLITE_OK;
-    while (ok) {
-        int rc = sqlite3_step(st);
-        if (rc == SQLITE_DONE) break;
-        if (rc != SQLITE_ROW) { ok = 0; break; }
-        const char *name = (const char *)sqlite3_column_text(st, 1);
-        const char *role = (const char *)sqlite3_column_text(st, 5);
-        if (!name || !role || !proto_valid_username(name) ||
-            sqlite3_column_bytes(st, 2) != HASH_LEN || sqlite3_column_bytes(st, 3) != SALT_LEN) {
-            ok = 0;
-            break;
-        }
-        Account a = {.id = sqlite3_column_int64(st, 0), .iterations = sqlite3_column_int(st, 4),
-                     .admin = strcmp(role, "ADMIN") == 0, .locked = sqlite3_column_int(st, 6)};
-        strcpy(a.name, name);
-        memcpy(a.hash, sqlite3_column_blob(st, 2), HASH_LEN);
-        memcpy(a.salt, sqlite3_column_blob(st, 3), SALT_LEN);
-        ok = a.iterations > 0 && add(&a) == 0 && save_meta(&a) == 0;
-    }
-    sqlite3_finalize(st);
-    sqlite3_close(db);
-    return ok ? 0 : -1;
-}
-
-int storage_init(const char *path, const char *legacy)
+int storage_init(const char *path)
 {
     snprintf(filename, sizeof filename, "%s", path);
     char aux[PATH_MAX + 16];
@@ -232,26 +199,31 @@ int storage_init(const char *path, const char *legacy)
     if (lock_fd < 0 || flock(lock_fd, LOCK_EX | LOCK_NB)) return -1;
     snprintf(metadata_path, sizeof metadata_path, "%s.meta", path);
     FILE *f = fopen(path, "r");
-    if (!f) return errno == ENOENT && import_legacy(legacy) == 0 ? snapshot() : -1;
+    if (!f) return errno == ENOENT ? snapshot(NULL) : -1;
     int rc = load_text(f);
     fclose(f);
     return rc == 0 ? load_meta() : -1;
 }
 
+void storage_discard(Account *head)
+{
+    while (head) {
+        Account *next = head->next;
+        free(head);
+        head = next;
+    }
+}
+
 void storage_close(void)
 {
-    while (accounts) {
-        Account *next = accounts->next;
-        free(accounts);
-        accounts = next;
-    }
+    storage_discard(accounts);
     if (lock_fd >= 0) close(lock_fd);
 }
 
 int storage_load_users(storage_user_cb cb, void *arg)
 {
     for (Account *a = accounts; a; a = a->next)
-        cb(a->id, a->name, a->admin ? "ADMIN" : "PLAYER", a->locked, arg);
+        cb(a->id, a->name, a->locked, arg);
     return STORAGE_OK;
 }
 
@@ -264,41 +236,69 @@ int storage_user_get_credentials(int64_t id, uint8_t salt[SALT_LEN], uint8_t has
         memcpy(hash, a->hash, HASH_LEN);
         *cost = a->iterations;
     }
+    int status = a ? STORAGE_OK : STORAGE_NOT_FOUND;
     pthread_mutex_unlock(&mutex);
-    return a ? STORAGE_OK : STORAGE_NOT_FOUND;
+    return status;
 }
 
-int storage_user_create(const char *name, const uint8_t hash[HASH_LEN], const uint8_t salt[SALT_LEN],
-                        int cost, const char *role, int64_t *id)
+/* Luồng chính kiểm tra lại nếu mật khẩu đã đổi trong lúc worker băm. */
+int storage_hash_matches(int64_t id, const uint8_t *hash)
 {
-    pthread_mutex_lock(&mutex);
-    int rc = STORAGE_ERROR;
-    if (storage_user_find(name, id) == STORAGE_OK) rc = STORAGE_CONSTRAINT;
-    else if (highest_id < INT64_MAX) {
-        Account a = {.id = highest_id + 1, .iterations = cost, .admin = strcmp(role, "ADMIN") == 0};
-        snprintf(a.name, sizeof a.name, "%s", name);
-        memcpy(a.hash, hash, HASH_LEN);
-        memcpy(a.salt, salt, SALT_LEN);
-        if (add(&a) == 0) {
-            if (!save_meta(&a) && !snapshot()) {
-                *id = a.id;
-                rc = STORAGE_OK;
-            } else {
-                Account *failed = accounts;
-                accounts = accounts->next;
-                highest_id--;
-                free(failed);
-            }
-        }
+    Account *current = by_id(id);
+    return current && auth_equal(current->hash, hash);
+}
+
+/* Chỉ luồng chính tạo bản mới. Đặt tài khoản thay đổi ở đầu để writer
+ * biết chính xác dòng metadata nào cần ghi. Danh sách cũ vẫn dùng cho LOGIN. */
+int storage_prepare(Account **out, int64_t *id, const char *name, const uint8_t *previous,
+                    const uint8_t *hash, const uint8_t *salt, int iterations)
+{
+    Account change = {0};
+    if (*id == 0) {
+        if (highest_id == INT64_MAX) return STORAGE_ERROR;
+        change.id = highest_id + 1;
+        strcpy(change.name, name);
+    } else {
+        Account *current = by_id(*id);
+        if (!current || !auth_equal(current->hash, previous)) return STORAGE_CONSTRAINT;
+        change = *current;
     }
-    pthread_mutex_unlock(&mutex);
-    return rc;
+    memcpy(change.hash, hash, HASH_LEN);
+    memcpy(change.salt, salt, SALT_LEN);
+    change.iterations = iterations;
+    change.next = NULL;
+
+    Account *head = malloc(sizeof *head);
+    if (!head) return STORAGE_ERROR;
+    *head = change;
+    Account *tail = head;
+    for (Account *a = accounts; a; a = a->next) {
+        if (a->id == change.id) continue;
+        tail->next = malloc(sizeof *a);
+        if (!tail->next) {
+            storage_discard(head);
+            return STORAGE_ERROR;
+        }
+        tail = tail->next;
+        *tail = *a;
+        tail->next = NULL;
+    }
+    *id = change.id;
+    *out = head;
+    return STORAGE_OK;
 }
 
-int storage_user_set_role(int64_t id, const char *role)
+int storage_save(const Account *pending)
 {
-    Account *a = by_id(id);
-    if (!a) return STORAGE_NOT_FOUND;
-    a->admin = strcmp(role, "ADMIN") == 0;
-    return save_meta(a) ? STORAGE_ERROR : STORAGE_OK;
+    return save_meta(pending) || snapshot(pending) ? STORAGE_ERROR : STORAGE_OK;
+}
+
+void storage_commit(Account *pending)
+{
+    Account *old = accounts;
+    pthread_mutex_lock(&mutex);
+    accounts = pending;
+    pthread_mutex_unlock(&mutex);
+    if (pending->id > highest_id) highest_id = pending->id;
+    storage_discard(old);
 }

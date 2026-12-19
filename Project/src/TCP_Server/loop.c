@@ -21,8 +21,11 @@
 #include "cache.h"
 #include "dispatch.h"
 #include "log.h"
+#include "nonblocking.h"
 #include "pool.h"
 #include "session.h"
+#include "team.h"
+#include "match.h"
 
 static const Config *g_cfg;
 static Conn **g_conns;          /* chỉ mục theo fd */
@@ -124,7 +127,6 @@ void conn_close(Conn *c, const char *reason)
 {
     if (c->state == CS_CLOSING)
         return;
-    session_on_close(c);                   /* hủy phiên nếu có */
     c->state = CS_CLOSING;
 
     /* Đóng "êm": gửi FIN sau phần đã gửi, rồi đọc bỏ dữ liệu client gửi dở.
@@ -150,6 +152,7 @@ static void free_dead(void)
     while (g_dead) {
         Conn *c = g_dead;
         g_dead = c->next_dead;
+        session_on_close(c); /* Không đổi đội hình giữa lúc đang gửi event. */
         free(c->out);
         free(c->req_text);
         free(c);
@@ -227,7 +230,7 @@ static void on_accept(int lfd)
     for (;;) {
         struct sockaddr_in addr;
         socklen_t alen = sizeof addr;
-        int fd = accept4(lfd, (struct sockaddr *)&addr, &alen, SOCK_NONBLOCK | SOCK_CLOEXEC);
+        int fd = accept(lfd, (struct sockaddr *)&addr, &alen);
         if (fd < 0) {
             if (errno == EINTR)
                 continue;
@@ -245,6 +248,10 @@ static void on_accept(int lfd)
             return;                        /* EAGAIN: đã nhận hết */
         }
 
+        if (set_nonblocking(fd) < 0) {
+            close(fd);
+            continue;
+        }
         Conn *c = calloc(1, sizeof *c);
         if (!c || ensure_slot(fd) != 0) {
             free(c);
@@ -266,11 +273,16 @@ static void on_accept(int lfd)
 
 /* ------------------------------ khởi động ------------------------------ */
 
-static int open_listener(const Config *cfg, const char *port_file)
+static int open_listener(const Config *cfg)
 {
-    int fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         perror("socket");
+        return -1;
+    }
+    if (set_nonblocking(fd) < 0) {
+        perror("fcntl");
+        close(fd);
         return -1;
     }
     int one = 1;
@@ -297,27 +309,20 @@ static int open_listener(const Config *cfg, const char *port_file)
     fflush(stdout);
     log_server("START port=%d", port);
 
-    if (port_file) {
-        FILE *f = fopen(port_file, "w");
-        if (f) {
-            fprintf(f, "%d\n", port);
-            fclose(f);
-        }
-    }
     return fd;
 }
 
-static void on_pool_results(int efd)
+static void on_pool_results(int result_fd)
 {
     uint64_t cnt;
-    while (read(efd, &cnt, sizeof cnt) > 0)
+    while (read(result_fd, &cnt, sizeof cnt) > 0)
         ;
-    Job *j = pool_take_results();
-    while (j) {
-        Job *next = j->next;
-        j->next = NULL;
-        session_on_result(j);              /* giải phóng hoặc gửi tiếp job */
-        j = next;
+    Job *job = pool_take_results();
+    while (job) {
+        Job *next = job->next;
+        job->next = NULL;
+        session_on_result(job);              /* giải phóng hoặc gửi tiếp job */
+        job = next;
     }
 }
 
@@ -325,16 +330,46 @@ static void shutdown_all(int sig)
 {
     log_server("SHUTDOWN signal=%d", sig);
     for (size_t fd = 0; fd < g_conns_cap; fd++) {
-        Conn *c = g_conns[fd];
-        if (c && c->state != CS_CLOSING) {
-            session_force_logout(c, "SHUTDOWN");
-            conn_close(c, "shutdown");
+        Conn *conn = g_conns[fd];
+        if (conn && conn->state != CS_CLOSING) {
+            if (conn->user) session_force_logout(conn, "SHUTDOWN");
+            conn_close(conn, "shutdown");
         }
     }
     free_dead();
 }
 
-int loop_run(const Config *cfg, const char *port_file)
+static nfds_t add_client_sockets(struct pollfd *fds)
+{
+    nfds_t count = POLL_CLIENTS;
+    for (size_t fd = 0; fd < g_conns_cap; fd++) {
+        Conn *conn = g_conns[fd];
+        if (!conn) continue;
+        /* Khi chờ worker, vẫn theo dõi EOF mà không đọc thêm request. */
+        short events = conn->busy ? POLLRDHUP : POLLIN;
+        if (conn->out_off < conn->out_len) events |= POLLOUT;
+        fds[count++] = (struct pollfd){ .fd = conn->fd, .events = events };
+    }
+    return count;
+}
+
+static void handle_client_events(Conn *conn, short events)
+{
+    if (!conn) return;
+    if (events & POLLRDHUP) {
+        conn_close(conn, "closed");
+        return;
+    }
+    /* POLLIN và POLLHUP có thể cùng xuất hiện khi còn dữ liệu cuối. */
+    if (events & POLLIN)
+        on_readable(conn);
+    else if (events & (POLLERR | POLLHUP | POLLNVAL))
+        conn_close(conn, "hangup");
+    if (conn->state != CS_CLOSING && (events & POLLOUT))
+        flush_out(conn);
+}
+
+int loop_run(const Config *cfg)
 {
     g_cfg = cfg;
 
@@ -343,20 +378,20 @@ int loop_run(const Config *cfg, const char *port_file)
     sigemptyset(&set);
     sigaddset(&set, SIGINT);
     sigaddset(&set, SIGTERM);
-    int sfd = signalfd(-1, &set, SFD_NONBLOCK | SFD_CLOEXEC);
+    int signal_fd = signalfd(-1, &set, SFD_NONBLOCK | SFD_CLOEXEC);
 
-    int efd;
-    if (sfd < 0)
+    int result_fd;
+    if (signal_fd < 0)
         return -1;
-    if (pool_start(cfg, &efd) != 0) {
-        close(sfd);
+    if (pool_start(cfg, &result_fd) != 0) {
+        close(signal_fd);
         return -1;
     }
 
-    int lfd = open_listener(cfg, port_file);
-    if (lfd < 0) {
+    int listener_fd = open_listener(cfg);
+    if (listener_fd < 0) {
         pool_stop();
-        close(sfd);
+        close(signal_fd);
         return -1;
     }
     g_reserve_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
@@ -378,22 +413,12 @@ int loop_run(const Config *cfg, const char *port_file)
             fds_cap = cap;
         }
 
-        fds[POLL_LISTENER] = (struct pollfd){ .fd = lfd, .events = POLLIN };
-        fds[POLL_WORKERS] = (struct pollfd){ .fd = efd, .events = POLLIN };
-        fds[POLL_SIGNALS] = (struct pollfd){ .fd = sfd, .events = POLLIN };
-        nfds_t count = POLL_CLIENTS;
-        for (size_t fd = 0; fd < g_conns_cap; fd++) {
-            Conn *c = g_conns[fd];
-            if (c) {
-                fds[count++] = (struct pollfd){
-                    .fd = c->fd,
-                    .events = (c->busy ? 0 : POLLIN) |
-                              (c->out_off < c->out_len ? POLLOUT : 0),
-                };
-            }
-        }
+        fds[POLL_LISTENER] = (struct pollfd){ .fd = listener_fd, .events = POLLIN };
+        fds[POLL_WORKERS] = (struct pollfd){ .fd = result_fd, .events = POLLIN };
+        fds[POLL_SIGNALS] = (struct pollfd){ .fd = signal_fd, .events = POLLIN };
+        nfds_t count = add_client_sockets(fds);
 
-        if (poll(fds, count, -1) < 0) {
+        if (poll(fds, count, match_timers()) < 0) {
             if (errno == EINTR)
                 continue;
             perror("poll");
@@ -402,38 +427,38 @@ int loop_run(const Config *cfg, const char *port_file)
         }
         if (fds[POLL_SIGNALS].revents & POLLIN) {
             struct signalfd_siginfo si;
-            if (read(sfd, &si, sizeof si) == sizeof si) {
+            if (read(signal_fd, &si, sizeof si) == sizeof si) {
                 sig = (int)si.ssi_signo;
                 break;
             }
         }
-        if (fds[POLL_WORKERS].revents & POLLIN)
-            on_pool_results(efd);
+        match_timers();
 
-        for (nfds_t i = POLL_CLIENTS; i < count; i++) {
-            short e = fds[i].revents;
-            Conn *c = g_conns[fds[i].fd];
-            if (!e || !c)
-                continue;
-            if (e & POLLIN)
-                on_readable(c);            /* đọc trước để không bỏ sót dữ liệu cuối */
-            if (c->state != CS_CLOSING && (e & (POLLERR | POLLHUP | POLLNVAL)) && !(e & POLLIN))
-                conn_close(c, "hangup");
-            if (c->state != CS_CLOSING && (e & POLLOUT))
-                flush_out(c);
-        }
-        /* Accept sau khi xử lý client để fd đóng trong vòng này có thể tái sử dụng an toàn. */
+        /* Xử lý EOF trước khi dùng kết quả xác thực trong cùng vòng poll. */
+        for (nfds_t i = POLL_CLIENTS; i < count; i++)
+            if (fds[i].revents)
+                handle_client_events(g_conns[fds[i].fd], fds[i].revents);
+        if (fds[POLL_WORKERS].revents & POLLIN)
+            on_pool_results(result_fd);
+        /* Nhận kết nối cuối cùng để fd vừa đóng không bị dùng lại giữa vòng. */
         if (fds[POLL_LISTENER].revents & POLLIN)
-            on_accept(lfd);
+            on_accept(listener_fd);
         free_dead();
     }
 
-    close(lfd);
+    close(listener_fd);
     shutdown_all(sig);
-    pool_stop();                           /* chờ DB writer ghi hết */
+    /* Hoàn tất các thay đổi đã xếp hàng trước khi dừng writer. */
+    while (session_saving()) {
+        struct pollfd result = { .fd = result_fd, .events = POLLIN };
+        if (poll(&result, 1, -1) < 0 && errno == EINTR) continue;
+        on_pool_results(result_fd);
+    }
+    team_clear();
+    pool_stop();                           /* chờ luồng ghi file ghi hết */
     if (g_reserve_fd >= 0)
         close(g_reserve_fd);
-    close(sfd);
+    close(signal_fd);
     free(g_conns);
     free(fds);
     return rc;
