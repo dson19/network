@@ -15,15 +15,11 @@ Rectangle {
     signal attack()
 
     function gunText() {
-        var names = ["Auto", "Laser 1", "Laser 2", "Laser 3"], out = [], mags = []
+        var names = ["Auto", "Laser 1", "Laser 2", "Laser 3"], out = []
         for (var i=0; i<4; i++) {
             var g = ship.guns[i]
-            if (!g) continue
-            if (own && i > 0) mags.push(g.mag)
-            else out.push(names[i] + (own ? " " + g.mag : ""))
+            if (g) out.push(names[i] + (own ? " " + g.mag : ""))
         }
-        if (mags.length) out.push("Laser " + mags.join("/"))
-        if (own) out.push(ship.ammo_boxes + " ammo boxes", ship.power_packs + " power packs")
         return out.join("  ·  ")
     }
 
@@ -78,9 +74,8 @@ Rectangle {
             }
             Text {
                 visible: ship.alive && card.damage === ""
-                text: gunText()
+                text: gunText() + (own ? "    ·    " + ship.ammo_boxes + " ammo boxes    ·    " + ship.power_packs + " power packs" : "")
                 color: "#9aafce"; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true
-                wrapMode: duel ? Text.WordWrap : Text.NoWrap; maximumLineCount: 2
             }
         }
         Action {

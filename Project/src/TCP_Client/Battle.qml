@@ -28,9 +28,6 @@ ColumnLayout {
     property var picked: [0]            /* chỗ pháo được chọn: [0] hoặc một số chỗ trong 1-3 */
     property int rockets: 0
     property int expected: (picked.length && picked[0] === 0 ? 50 : picked.length * 100) + rockets * 800
-    /* Trận mới: chọn lại pháo tự động, bỏ lựa chọn của trận trước. */
-    property int matchId: window.battle ? window.battle.match_id : 0
-    onMatchIdChanged: { picked = [0]; rockets = 0 }
     onMeChanged: {
         if (!me) return
         picked = picked.filter(function(i){ return !!me.guns[i] })
