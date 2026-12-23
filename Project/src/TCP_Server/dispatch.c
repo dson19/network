@@ -45,27 +45,27 @@ static const Command COMMANDS[] = {
     { "ATTACK",            1, cmd_match, { "target", "indexes", "missiles" } },
     { "LOGOUT",            1, cmd_logout, { NULL } },
 };
-
+// Tìm mô tả lệnh theo trường cmd, gồm quyền, danh sách tham số và hàm xử lý.
 static const Command *find_command(const char *name)
 {
     if (!name) return NULL;
-    for (size_t i = 0; i < sizeof COMMANDS / sizeof *COMMANDS; i++)
+    for (size_t i = 0; i < sizeof COMMANDS / sizeof *COMMANDS; i++)  // Chia kích thước mảng cho kích thước một phần tử để đếm số lệnh.
         if (strcmp(COMMANDS[i].name, name) == 0)
             return &COMMANDS[i];
     return NULL;
 }
-
+// Loại các khóa ngoài danh sách cho phép. Handler sẽ kiểm tra trường bắt buộc và kiểu dữ liệu.
 static int allowed_fields(const Command *command, const cJSON *request)
 {
     for (const cJSON *field = request->child; field; field = field->next) {
         if (!strcmp(field->string, "cmd")) continue;
         size_t i = 0;
-        while (i < 3 && command->fields[i] && strcmp(field->string, command->fields[i])) i++;
+        while (i < 3 && command->fields[i] && strcmp(field->string, command->fields[i])) i++;  // Dừng khi trùng khóa, gặp NULL hoặc đã duyệt đủ ba ô.
         if (i == 3 || !command->fields[i]) return 0;
     }
     return 1;
 }
-
+// Nhận một dòng đã tách CRLF, kiểm tra JSON, trạng thái phiên rồi gọi handler tương ứng.
 void dispatch_line(Conn *conn, const char *line, size_t len)
 {
     free(conn->req_text);
@@ -73,7 +73,7 @@ void dispatch_line(Conn *conn, const char *line, size_t len)
     cJSON *request = request_parse(line, len, &integer_syntax);
     if (!request) {
         /* Dòng lỗi có thể chứa mật khẩu. */
-        conn->req_text = strdup("(invalid JSON)");
+        conn->req_text = strdup("(invalid JSON)");  // Không ghi nguyên văn JSON lỗi vì có thể chứa mật khẩu.
         respond(conn, RC_SYNTAX_ERROR, NULL, NULL);
         return;
     }
@@ -83,7 +83,7 @@ void dispatch_line(Conn *conn, const char *line, size_t len)
     if (command && command->fn == cmd_match) match_timers();
     if (!command)
         respond(conn, RC_SYNTAX_ERROR, NULL, NULL);
-    else if (command->need_login && !conn->user)
+    else if (command->need_login && !conn->user)  // Kiểm tra phiên trước khi xét trường thừa.
         respond(conn, RC_NOT_LOGGED_IN, NULL, NULL);
     else if (!command->need_login && conn->user)
         respond(conn, RC_ALREADY_LOGGED_IN, NULL, NULL);
@@ -92,10 +92,10 @@ void dispatch_line(Conn *conn, const char *line, size_t len)
     else if (!integer_syntax || !allowed_fields(command, request))
         respond(conn, RC_SYNTAX_ERROR, NULL, NULL);
     else
-        command->fn(conn, request);
-    cJSON_Delete(request);
+        command->fn(conn, request);  // Gọi gián tiếp, ví dụ LOGIN sẽ chạy cmd_login.
+    cJSON_Delete(request);  // Handler bất đồng bộ phải sao chép dữ liệu cần giữ trước khi cây request bị hủy.
 }
-
+// Tạo response, xếp vào buffer gửi và ghi log cho request đang chờ.
 void respond(Conn *c, int code, const char *msg, cJSON *data)
 {
     if (!msg)
@@ -104,18 +104,18 @@ void respond(Conn *c, int code, const char *msg, cJSON *data)
     cJSON_AddStringToObject(o, "type", "res");
     cJSON_AddNumberToObject(o, "code", code);
     cJSON_AddStringToObject(o, "msg", msg);
-    if (data && code == RC_OK)
-        cJSON_AddItemToObject(o, "data", data);
+    if (data && code == RC_OK)  // Hàm nhận quyền sở hữu data, kể cả khi lỗi khiến payload không được gửi.
+        cJSON_AddItemToObject(o, "data", data);  // Chuyển quyền sở hữu data sang object cha.
     else
         cJSON_Delete(data);
 
     char *s = cJSON_PrintUnformatted(o);
-    if (s && strlen(s) <= MAX_LINE_BYTES - 2) {
+    if (s && strlen(s) <= MAX_LINE_BYTES - 2) {  // Chừa hai byte cho CRLF do conn_send_line tự thêm.
         conn_send_line(c, s);
     } else {
         code = RC_INTERNAL_ERROR;
         msg = proto_default_msg(code);
-        conn_send_line(c, "{\"type\":\"res\",\"code\":9001,\"msg\":\"Internal error\"}");
+        conn_send_line(c, "{\"type\":\"res\",\"code\":9001,\"msg\":\"Internal error\"}");  // Chuỗi ngắn có sẵn để tránh phải serialize thêm lần nữa.
     }
     log_request(c, code, msg);
     free(s);
@@ -123,13 +123,13 @@ void respond(Conn *c, int code, const char *msg, cJSON *data)
     free(c->req_text);
     c->req_text = NULL;
 }
-
+// Gửi thông báo chủ động từ server mà không kết thúc request client đang chờ.
 void send_event(Conn *c, const char *evt, cJSON *data)
 {
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "type", "evt");
     cJSON_AddStringToObject(o, "evt", evt);
-    cJSON_AddItemToObject(o, "data", data ? data : cJSON_CreateObject());
+    cJSON_AddItemToObject(o, "data", data ? data : cJSON_CreateObject());  // Luôn có trường data, tạo object rỗng nếu thiếu.
     char *s = cJSON_PrintUnformatted(o);
     if (s && strlen(s) <= MAX_LINE_BYTES - 2)
         conn_send_line(c, s);

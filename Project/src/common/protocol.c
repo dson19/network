@@ -1,7 +1,7 @@
 #include "protocol.h"
 
 #include <string.h>
-
+// Chọn thông báo mặc định cho mã phản hồi. Chuỗi trả về là hằng, không cần free.
 const char *proto_default_msg(int code)
 {
     switch (code) {
@@ -31,7 +31,7 @@ const char *proto_default_msg(int code)
     default:                       return "Error";
     }
 }
-
+// Kiểm tra tên người dùng chỉ chứa ký tự hợp lệ và độ dài trong giới hạn.
 int proto_valid_username(const char *s)
 {
     size_t n = strlen(s);
@@ -46,12 +46,12 @@ int proto_valid_username(const char *s)
     }
     return 1;
 }
-
+// Kiểm tra mật khẩu dài 6–64 byte và chỉ chứa ký tự ASCII in được, trừ khoảng trắng.
 int proto_valid_password(const char *s)
 {
     size_t n = strlen(s);
     if (n < PASSWORD_MIN || n > PASSWORD_MAX) return 0;
     for (size_t i = 0; i < n; i++)
-        if (s[i] < 0x21 || s[i] > 0x7e) return 0;
+        if (s[i] < 0x21 || s[i] > 0x7e) return 0;  // Loại khoảng trắng, ký tự điều khiển và byte ngoài ASCII.
     return 1;
 }

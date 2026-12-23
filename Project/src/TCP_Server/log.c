@@ -10,7 +10,7 @@
 #include "cJSON.h"
 #include "cache.h"
 #include "pool.h"
-
+// Đặt múi giờ Việt Nam cho các bản ghi trước khi khởi động worker.
 void log_set_timezone(void)
 {
     setenv("TZ", "Asia/Ho_Chi_Minh", 1);
@@ -21,14 +21,14 @@ typedef struct {
     char  *buf;
     size_t len, cap;
 } Str;
-
+// Nối n byte vào chuỗi động, tăng dung lượng khi cần và luôn chừa chỗ cho NUL.
 static void put(Str *s, const char *p, size_t n)
 {
     if (s->len + n + 1 > s->cap) {
         size_t cap = s->cap ? s->cap : 256;
         while (s->len + n + 1 > cap)
             cap *= 2;
-        char *nb = realloc(s->buf, cap);
+        char *nb = realloc(s->buf, cap);  // Con trỏ tạm giữ nguyên buffer cũ nếu realloc lỗi.
         if (!nb)
             return;
         s->buf = nb;
@@ -48,33 +48,33 @@ char *log_mask_request(const char *line)
     const char *p = line;
     while ((p = strchr(p, '"')) != NULL) {
         const char *end;
-        cJSON *token = cJSON_ParseWithOpts(p, &end, 0);
+        cJSON *token = cJSON_ParseWithOpts(p, &end, 0);  // Đọc một chuỗi JSON, kể cả tên khóa viết bằng escape.
         if (!cJSON_IsString(token)) {
             cJSON_Delete(token);
             goto failed;
         }
         const char *key = token->valuestring;
-        p = end + strspn(end, " \t\r");
-        int secret = *p == ':' && (strcasestr(key, "password") ||
+        p = end + strspn(end, " \t\r");  // Bỏ khoảng trắng để tìm dấu hai chấm sau khóa.
+        int secret = *p == ':' && (strcasestr(key, "password") ||  // Chỉ coi là tên trường khi sau nó có dấu hai chấm.
                      !strcasecmp(key, "pass_hash") || !strcasecmp(key, "salt"));
         cJSON_Delete(token);
         if (!secret) continue;
 
         p++;
         p += strspn(p, " \t\r");
-        cJSON *value = cJSON_ParseWithOpts(p, &end, 0);
+        cJSON *value = cJSON_ParseWithOpts(p, &end, 0);  // Dùng parser để tìm hết giá trị kể cả khi nó chứa dấu nháy.
         if (!value) goto failed;
         cJSON_Delete(value);
-        put(&result, start, (size_t)(p - start));
+        put(&result, start, (size_t)(p - start));  // Chép phần an toàn ngay trước giá trị nhạy cảm.
         put(&result, "\"***\"", 5);
-        start = p = end;
+        start = p = end;  // Bắt đầu đoạn nguyên văn tiếp theo sau phần bí mật.
     }
     put(&result, start, strlen(start));
     return result.buf;
 
 failed:
     free(result.buf);
-    return strdup("?");
+    return strdup("?");  // Trả chuỗi thay thế độc lập có thể free.
 }
 
 /* Như HW4: \r \n viết thành 2 ký tự; ký tự điều khiển và '$' đổi thành '?'. */
@@ -91,17 +91,17 @@ static void put_field(Str *s, const char *text)
             put(s, (const char *)p, 1);
     }
 }
-
+// Thêm thời điểm phát sinh sự kiện theo giờ địa phương vào đầu bản ghi.
 static void put_time(Str *s)
 {
     char ts[32];
     time_t now = time(NULL);
     struct tm tm;
-    localtime_r(&now, &tm);
+    localtime_r(&now, &tm);  // Chuyển theo TZ đã đặt vào struct do bên gọi giữ.
     strftime(ts, sizeof ts, "[%d/%m/%Y %H:%M:%S]", &tm);
     put(s, ts, strlen(ts));
 }
-
+// Chuyển chuỗi đã ghép sang writer để main không phải chờ ghi đĩa.
 static void submit(Str *s)
 {
     if (!s->buf)
@@ -115,7 +115,7 @@ static void submit(Str *s)
     j->text = s->buf;                      /* job giữ buffer, writer giải phóng */
     pool_submit_write(j);
 }
-
+// Ghép thời gian, địa chỉ, danh tính, request đã che bí mật và kết quả thành một dòng.
 void log_request(const Conn *c, int code, const char *msg)
 {
     Str s = {0};
@@ -124,7 +124,7 @@ void log_request(const Conn *c, int code, const char *msg)
     put(&s, "$", 1);
     put_field(&s, c->peer);
     put(&s, "$", 1);
-    put_field(&s, c->user ? c->user->username : "-");
+    put_field(&s, c->user ? c->user->username : "-");  // LOGIN ghi trước attach nên có thể dùng dấu gạch ngang.
     put(&s, "$", 1);
     put_field(&s, c->req_text ? c->req_text : "");
     put(&s, "$", 1);
@@ -132,7 +132,7 @@ void log_request(const Conn *c, int code, const char *msg)
     put_field(&s, res);
     submit(&s);
 }
-
+// Ghi nhận lúc kết nối hoặc ngắt kết nối cùng IP và port của client.
 void log_conn(const Conn *c, const char *what)
 {
     Str s = {0};
@@ -143,13 +143,13 @@ void log_conn(const Conn *c, const char *what)
     put_field(&s, what);
     submit(&s);
 }
-
+// Định dạng sự kiện cấp server như START hoặc SHUTDOWN theo cú pháp printf.
 void log_server(const char *fmt, ...)
 {
     char text[512];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(text, sizeof text, fmt, ap);
+    vsnprintf(text, sizeof text, fmt, ap);  // Định dạng mà không ghi quá kích thước mảng text.
     va_end(ap);
 
     Str s = {0};
