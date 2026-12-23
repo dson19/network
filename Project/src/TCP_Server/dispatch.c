@@ -65,7 +65,7 @@ static int allowed_fields(const Command *command, const cJSON *request)
     }
     return 1;
 }
-// Nhận một dòng đã tách CRLF, kiểm tra JSON, trạng thái phiên rồi gọi handler tương ứng.
+// Phân tích JSON và lưu bản che mật khẩu để ghi log. Tra cmd, kiểm tra phiên và các trường rồi gọi command->fn.
 void dispatch_line(Conn *conn, const char *line, size_t len)
 {
     free(conn->req_text);
@@ -95,7 +95,7 @@ void dispatch_line(Conn *conn, const char *line, size_t len)
         command->fn(conn, request);  // Gọi gián tiếp, ví dụ LOGIN sẽ chạy cmd_login.
     cJSON_Delete(request);  // Handler bất đồng bộ phải sao chép dữ liệu cần giữ trước khi cây request bị hủy.
 }
-// Tạo response, xếp vào buffer gửi và ghi log cho request đang chờ.
+// Trả lời request bằng bản tin res, kèm data nếu thành công. Sau khi xếp gửi, ghi log và giải phóng req_text.
 void respond(Conn *c, int code, const char *msg, cJSON *data)
 {
     if (!msg)
@@ -123,7 +123,7 @@ void respond(Conn *c, int code, const char *msg, cJSON *data)
     free(c->req_text);
     c->req_text = NULL;
 }
-// Gửi thông báo chủ động từ server mà không kết thúc request client đang chờ.
+// Gửi bản tin evt (ví dụ TEAM_UPDATE) cho một client mà không kết thúc request client đang chờ.
 void send_event(Conn *c, const char *evt, cJSON *data)
 {
     cJSON *o = cJSON_CreateObject();

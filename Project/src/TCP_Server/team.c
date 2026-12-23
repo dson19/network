@@ -16,6 +16,7 @@ static Team *teams;
 static Pending *pending;
 static int next_team_id;
 
+// Tạo JSON chứa ID và tên người chơi để dùng trong danh sách và sự kiện.
 cJSON *player(User *user)
 {
     cJSON *data = cJSON_CreateObject();
@@ -24,6 +25,7 @@ cJSON *player(User *user)
     return data;
 }
 
+// Bổ sung team_id cho LOGIN và WHOAMI. Giá trị null nghĩa là người chơi chưa có đội.
 cJSON *team_identity(User *user)
 {
     cJSON *data = player(user);
@@ -32,6 +34,7 @@ cJSON *team_identity(User *user)
     return data;
 }
 
+// Tạo thông tin rút gọn gồm ID và tên đội để gửi cho client.
 cJSON *team_info(Team *team)
 {
     cJSON *data = cJSON_CreateObject();
@@ -40,6 +43,7 @@ cJSON *team_info(Team *team)
     return data;
 }
 
+// Gửi TEAM_UPDATE cho thành viên đang kết nối để đồng bộ đội hình, quyền đội trưởng và trạng thái online.
 static void team_update(Team *team)
 {
     cJSON *data = team_info(team);
@@ -60,6 +64,7 @@ static void team_update(Team *team)
     cJSON_Delete(data);
 }
 
+// Xóa đơn do người chơi gửi hoặc gửi tới đội chỉ định. Truyền NULL để bỏ qua tiêu chí tương ứng.
 static void clear_pending(User *user, Team *team)
 {
     Pending **link = &pending;
@@ -72,11 +77,13 @@ static void clear_pending(User *user, Team *team)
     }
 }
 
+// Xóa mọi đơn xin vào đội khi đội bắt đầu trận.
 void team_clear_requests(Team *team)
 {
     clear_pending(NULL, team);
 }
 
+// Tìm đội theo ID trong danh sách của server. Trả NULL nếu không tìm thấy.
 Team *team_find(int id)
 {
     for (Team *team = teams; team; team = team->next)
@@ -84,6 +91,7 @@ Team *team_find(int id)
     return NULL;
 }
 
+// Thêm người chơi vào ô trống đầu tiên, hủy thách đấu, dọn đơn chờ rồi báo đội hình mới.
 static void add_member(User *user, Team *team)
 {
     challenge_cancel_all(team);
@@ -105,6 +113,7 @@ static void drop_member(Team *team, User *user)
     team->size--;
 }
 
+// Xóa đơn xin vào đội, gỡ đội khỏi danh sách và giải phóng bộ nhớ của đội.
 static void free_team(Team *team)
 {
     clear_pending(NULL, team);
@@ -141,6 +150,7 @@ void team_cleanup(Team *team)
     update_after_removal(team);
 }
 
+// Khi người chơi đăng nhập lại, cập nhật kết nối trong trận hoặc báo trạng thái mới cho cả đội.
 void team_online(User *user, int replaced)
 {
     if (!user->team) return;
@@ -148,6 +158,7 @@ void team_online(User *user, int replaced)
     else team_update(user->team);
 }
 
+// Xóa đơn đã gửi. Nếu đang đấu thì báo mất kết nối cho trận, ngoài trận thì gỡ người offline khỏi đội.
 void team_offline(User *user)
 {
     clear_pending(user, NULL);
@@ -156,6 +167,7 @@ void team_offline(User *user)
     else team_cleanup(user->team);
 }
 
+// Khi các phiên đã đóng, giải phóng các trận trước rồi dọn toàn bộ đội.
 void team_clear(void)
 {
     match_clear();
@@ -163,6 +175,7 @@ void team_clear(void)
 }
 
 /* request_parse đã kiểm tra UTF-8. Chỉ đếm tới ký tự cuối không phải khoảng trắng. */
+// Cắt khoảng trắng hai đầu và chép tên hợp lệ vào name. Loại tên rỗng, quá dài hoặc chứa ký tự điều khiển.
 static int team_name(const char *text, char *name)
 {
     if (!text) return 0;
@@ -194,6 +207,7 @@ static int team_name(const char *text, char *name)
     return 1;
 }
 
+// Kiểm tra tên và tư cách thành viên rồi lập đội mới với người gửi làm đội trưởng.
 static int create_team(Conn *conn, const char *text)
 {
     char name[TEAM_NAME_MAX * 4 + 1];
@@ -213,6 +227,7 @@ static int create_team(Conn *conn, const char *text)
     return 0;
 }
 
+// Tạo mảng teams cho sảnh chờ, gồm thông tin đội, đội trưởng, số thành viên và trạng thái trận.
 static void list_teams(cJSON *data)
 {
     cJSON *rows = cJSON_AddArrayToObject(data, "teams");
@@ -227,6 +242,7 @@ static void list_teams(cJSON *data)
     }
 }
 
+// Tạo mảng requests chỉ gồm những người đang chờ được duyệt vào đội này.
 static void list_join_requests(Team *team, cJSON *data)
 {
     cJSON *rows = cJSON_AddArrayToObject(data, "requests");
@@ -236,6 +252,7 @@ static void list_join_requests(Team *team, cJSON *data)
     }
 }
 
+// Trả danh sách đội cho người đã đăng nhập. Chỉ đội trưởng được xem đơn xin vào và lời thách đấu của đội.
 void cmd_list(Conn *conn, const cJSON *request)
 {
     match_timers();
@@ -257,6 +274,7 @@ void cmd_list(Conn *conn, const cJSON *request)
     respond(conn, RC_OK, NULL, data);
 }
 
+// Kiểm tra đội còn nhận người và đơn chưa trùng, rồi lưu đơn chờ và báo đội trưởng.
 static int join_request(Conn *conn, Team *team)
 {
     User *user = conn->user;
@@ -274,6 +292,7 @@ static int join_request(Conn *conn, Team *team)
     return 0;
 }
 
+// Xóa đơn đã xử lý, báo kết quả cho người xin vào và chỉ thêm thành viên khi đội trưởng đồng ý.
 static int join_reply(Conn *conn, Team *team, int user_id, int accept)
 {
     Pending **link = &pending;
@@ -292,6 +311,7 @@ static int join_reply(Conn *conn, Team *team, int user_id, int accept)
     return 0;
 }
 
+// Gỡ thành viên được chọn, gửi KICKED nếu họ còn kết nối rồi cập nhật đội hình cho những người còn lại.
 static int kick_member(Conn *conn, Team *team, int user_id)
 {
     User *user = NULL;
@@ -309,6 +329,7 @@ static int kick_member(Conn *conn, Team *team, int user_id)
     return 0;
 }
 
+// Hủy thách đấu, gỡ liên kết của mọi thành viên, báo TEAM_DELETED cho các thành viên khác rồi xóa đội.
 static int delete_team(Conn *conn, Team *team)
 {
     respond(conn, RC_OK, NULL, NULL);
@@ -327,6 +348,7 @@ static int delete_team(Conn *conn, Team *team)
     return 0;
 }
 
+// Xử lý WHOAMI hoặc chọn thao tác theo cmd. Chỉ đội trưởng ngoài trận được duyệt đơn, kick hoặc giải tán đội.
 static int handle_team(Conn *conn, const cJSON *request)
 {
     const char *cmd = request_string(request, "cmd");
@@ -362,6 +384,7 @@ static int handle_team(Conn *conn, const cJSON *request)
     return kick_member(conn, team, user_id);
 }
 
+// Xử lý các mốc hết hạn của trận trước khi kiểm tra đội, rồi trả lỗi nếu handle_team thất bại.
 void cmd_team(Conn *conn, const cJSON *request)
 {
     match_timers();

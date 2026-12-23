@@ -77,7 +77,7 @@ failed:
     return strdup("?");  // Trả chuỗi thay thế độc lập có thể free.
 }
 
-/* Như HW4: \r \n viết thành 2 ký tự; ký tự điều khiển và '$' đổi thành '?'. */
+/* \r \n viết thành 2 ký tự; ký tự điều khiển và '$' đổi thành '?'. */
 static void put_field(Str *s, const char *text)
 {
     for (const unsigned char *p = (const unsigned char *)text; *p; p++) {

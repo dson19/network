@@ -27,6 +27,7 @@ static Challenge **find_pair(Team *a, Team *b)
     return link;
 }
 
+// Gỡ một lời thách đấu khỏi danh sách và giải phóng bộ nhớ, không gửi thông báo.
 static void remove_challenge(Challenge **link)
 {
     Challenge *entry = *link;
@@ -34,6 +35,7 @@ static void remove_challenge(Challenge **link)
     free(entry);
 }
 
+// Xóa lời thách đấu rồi gửi CHALLENGE_CANCELLED cho các đội trưởng còn kết nối.
 static void cancel_challenge(Challenge **link)
 {
     Team *from = (*link)->from;
@@ -45,6 +47,7 @@ static void cancel_challenge(Challenge **link)
         send_event(to->captain->conn, "CHALLENGE_CANCELLED", team_info(from));
 }
 
+// Hủy mọi lời thách đấu đội đã gửi hoặc nhận, kể cả lời đã được chấp nhận.
 void challenge_cancel_all(Team *team)
 {
     Challenge **link = &challenges;
@@ -56,6 +59,7 @@ void challenge_cancel_all(Team *team)
     }
 }
 
+// Tách lời thách đấu thành hai danh sách nhận và gửi, kèm thông tin đối thủ và trạng thái chấp nhận.
 void challenge_list(Team *team, cJSON *data)
 {
     cJSON *incoming = cJSON_AddArrayToObject(data, "incoming");
@@ -69,6 +73,7 @@ void challenge_list(Team *team, cJSON *data)
     }
 }
 
+// Lưu lời thách đấu đang chờ, xác nhận với bên gửi và báo CHALLENGE cho đội trưởng đối phương.
 static int send_challenge(Conn *conn, Team *from, Team *to)
 {
     Challenge *entry = malloc(sizeof *entry);
@@ -80,6 +85,7 @@ static int send_challenge(Conn *conn, Team *from, Team *to)
     return 0;
 }
 
+// Báo kết quả cho bên gửi. Nếu đồng ý thì giữ lời thách đấu để chờ bắt đầu trận, nếu từ chối thì xóa.
 static int reply_challenge(Conn *conn, Challenge **link, int accept)
 {
     Challenge *entry = *link;
@@ -94,6 +100,7 @@ static int reply_challenge(Conn *conn, Challenge **link, int accept)
     return 0;
 }
 
+// Tạo trận từ lời đã được chấp nhận, dọn các lời thách đấu và đơn xin vào của hai đội rồi bắt đầu trận.
 static int start_challenge(Conn *conn, Challenge **link)
 {
     Team *from = (*link)->from;
@@ -113,6 +120,7 @@ static int start_challenge(Conn *conn, Challenge **link)
     return 0;
 }
 
+// Kiểm tra tham số, quyền đội trưởng, quân số và trạng thái hai đội trước khi gửi, trả lời, bắt đầu hoặc hủy.
 static int handle_challenge(Conn *conn, const cJSON *request)
 {
     const char *cmd = request_string(request, "cmd");
@@ -147,6 +155,7 @@ static int handle_challenge(Conn *conn, const cJSON *request)
     return 0;
 }
 
+// Xử lý các mốc hết hạn của trận trước khi xét lệnh thách đấu và gửi phản hồi nếu có lỗi.
 void cmd_challenge(Conn *conn, const cJSON *request)
 {
     match_timers();
